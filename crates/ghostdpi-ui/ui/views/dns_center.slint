@@ -1,0 +1,432 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, DnsItemData } from "../theme.slint";
+import { GhostCard, PrimaryButton, SecondaryButton, FilterChip, StatusPill, InputWell, ToggleSwitch } from "../components.slint";
+
+export component DnsCenterView inherits Rectangle {
+    in property <bool> is-tr: true;
+    in property <bool> dns-enabled: true;
+    in property <bool> racing: false;
+    in property <bool> busy: false;
+    in property <string> active-category: "all";
+    in property <string> active-sort: "default"; // "default" | "fastest" | "name"
+    in-out property <string> search-query: "";
+    in property <string> race-summary: "";
+    in property <[DnsItemData]> providers: [];
+    in-out property <string> custom-url: "";
+    in-out property <string> custom-bootstrap: "";
+    in property <string> custom-feedback: "";
+    in property <bool> custom-active: false;
+
+    callback toggle-dns();
+    callback select-category(string);
+    callback select-sort(string);
+    callback filter-search(string);
+    callback run-speed-race();
+    callback select-provider(string);
+    callback apply-custom-doh(string, string);
+    callback clear-custom-doh();
+
+    background: transparent;
+
+    VerticalLayout {
+        width: 100%;
+        height: 100%;
+        padding: 28px;
+        spacing: 12px;
+
+        // Top Header + Race Button (stretch left column so button never clips)
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: space-between;
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 3px;
+                Text {
+                    text: is-tr ? "Şifreli DNS Merkezi (23 Sağlayıcı)" : "Encrypted DNS Center (23 Providers)";
+                    color: Theme.text-primary;
+                    font-family: Theme.font-ui;
+                    font-size: 20px;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: is-tr
+                        ? "İnternet sağlayıcının DNS engellerini aşar. Hız yarışıyla Türkiye ağında en hızlı yanıt vereni görebilirsin."
+                        : "Bypasses ISP DNS blocking over encrypted HTTPS. Run the speed race to see live latency from your line.";
+                    color: Theme.text-secondary;
+                    font-family: Theme.font-ui;
+                    font-size: 12.5px;
+                    wrap: word-wrap;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                PrimaryButton {
+                    label: root.racing
+                        ? (is-tr ? "Yarıştırılıyor..." : "Racing...")
+                        : (is-tr ? "Tümünü Yarıştır" : "Race All 23");
+                    enabled: !root.racing;
+                    clicked => { root.run-speed-race(); }
+                }
+            }
+        }
+
+        // Category Filter Chips + Encrypted DNS Toggle
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: space-between;
+
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+
+                FilterChip {
+                    label: is-tr ? "Tümü" : "All";
+                    selected: active-category == "all";
+                    clicked => { root.select-category("all"); }
+                }
+                FilterChip {
+                    label: is-tr ? "Hız" : "Speed";
+                    selected: active-category == "speed";
+                    clicked => { root.select-category("speed"); }
+                }
+                FilterChip {
+                    label: is-tr ? "Gizlilik" : "Privacy";
+                    selected: active-category == "privacy";
+                    clicked => { root.select-category("privacy"); }
+                }
+                FilterChip {
+                    label: is-tr ? "Reklam Engeli" : "Ad Block";
+                    selected: active-category == "adblock";
+                    clicked => { root.select-category("adblock"); }
+                }
+                FilterChip {
+                    label: is-tr ? "Güvenlik" : "Security";
+                    selected: active-category == "security";
+                    clicked => { root.select-category("security"); }
+                }
+                FilterChip {
+                    label: is-tr ? "Aile" : "Family";
+                    selected: active-category == "family";
+                    clicked => { root.select-category("family"); }
+                }
+                FilterChip {
+                    label: is-tr ? "Özel DoH" : "Custom DoH";
+                    selected: active-category == "custom";
+                    clicked => { root.select-category("custom"); }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Text {
+                    text: is-tr ? "Şifreli DNS" : "Encrypted DNS";
+                    color: Theme.text-secondary;
+                    font-family: Theme.font-ui;
+                    font-size: 12px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    ToggleSwitch {
+                        checked: root.dns-enabled;
+                        enabled: !root.busy;
+                        toggled => { root.toggle-dns(); }
+                    }
+                }
+            }
+        }
+
+        // Live Search + Sort Bar (Fastest first, Default, A-Z)
+        if root.active-category != "custom" : HorizontalLayout {
+            spacing: 10px;
+
+            InputWell {
+                horizontal-stretch: 1;
+                compact: true;
+                text <=> root.search-query;
+                placeholder: is-tr
+                    ? "DNS ara (ör. Cloudflare, AdGuard, 9.9.9.9)..."
+                    : "Search DNS (e.g. Cloudflare, AdGuard, 9.9.9.9)...";
+                edited(q) => { root.filter-search(q); }
+                accepted => { root.filter-search(root.search-query); }
+            }
+
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: end;
+
+                Text {
+                    text: is-tr ? "Sırala:" : "Sort:";
+                    color: Theme.text-muted;
+                    font-family: Theme.font-ui;
+                    font-size: 12px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    FilterChip {
+                        label: is-tr ? "En Hızlı" : "Fastest";
+                        selected: root.active-sort == "fastest";
+                        clicked => { root.select-sort("fastest"); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    FilterChip {
+                        label: is-tr ? "Varsayılan" : "Default";
+                        selected: root.active-sort == "default";
+                        clicked => { root.select-sort("default"); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    FilterChip {
+                        label: "A–Z";
+                        selected: root.active-sort == "name";
+                        clicked => { root.select-sort("name"); }
+                    }
+                }
+            }
+        }
+
+        if root.race-summary != "" : Rectangle {
+            height: 32px;
+            border-radius: Theme.r-field;
+            background: Theme.positive-ring;
+
+            HorizontalLayout {
+                padding: 1px;
+                Rectangle {
+                    border-radius: Theme.r-field - 1px;
+                    background: Theme.positive-bg;
+                    HorizontalLayout {
+                        padding-left: 11px;
+                        padding-right: 11px;
+                        Text {
+                            text: root.race-summary;
+                            color: Theme.positive;
+                            font-family: Theme.font-ui;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Scrollable provider list + Custom DoH section (outer layout stretches this!)
+        ScrollView {
+            vertical-stretch: 1;
+            width: 100%;
+
+            VerticalLayout {
+                spacing: 10px;
+                padding-right: 10px;
+                alignment: start;
+
+                if root.providers.length == 0 && root.active-category != "custom" : GhostCard {
+                    HorizontalLayout {
+                        padding: 16px;
+                        Text {
+                            text: is-tr
+                                ? "Bu arama veya filtreyle eşleşen DNS sağlayıcısı bulunamadı."
+                                : "No DNS providers match your current search or filter.";
+                            color: Theme.text-muted;
+                            font-family: Theme.font-ui;
+                            font-size: 12.5px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                for item in root.providers : GhostCard {
+                    accented: item.active && root.dns-enabled && !root.custom-active;
+
+                    HorizontalLayout {
+                        padding: 14px;
+                        spacing: 12px;
+                        alignment: space-between;
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 4px;
+
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+
+                                Text {
+                                    text: item.name;
+                                    color: Theme.text-primary;
+                                    font-family: Theme.font-ui;
+                                    font-size: 13.5px;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                }
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    StatusPill {
+                                        label: item.category-label;
+                                        tone: 3;
+                                    }
+                                }
+
+                                if item.bench-ran : VerticalLayout {
+                                    alignment: center;
+                                    StatusPill {
+                                        label: item.bench-ok
+                                            ? (item.bench-ms + " ms · CDN " + item.cdn-ms + " ms")
+                                            : (is-tr ? "Zaman aşımı" : "Timeout");
+                                        tone: item.bench-ok ? (item.bench-ms < 80 ? 0 : 1) : 2;
+                                    }
+                                }
+                            }
+
+                            Text {
+                                text: item.desc;
+                                color: Theme.text-secondary;
+                                font-family: Theme.font-ui;
+                                font-size: 12px;
+                                wrap: word-wrap;
+                            }
+
+                            Text {
+                                text: item.host + (item.is-ip-san
+                                    ? (is-tr ? " · Doğrudan IP Sertifikası" : " · Direct IP Certificate")
+                                    : (is-tr ? " · Bellek İçi Bootstrap" : " · In-Memory Bootstrap"));
+                                color: Theme.text-muted;
+                                font-family: Theme.font-mono;
+                                font-size: 11px;
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            // Fixed-width crossfade slot so Aktif <-> Kullan animates smoothly alongside the card border
+                            action-slot := Rectangle {
+                                width: 82px;
+                                height: 32px;
+                                property <bool> is-active-now: item.active && root.dns-enabled && !root.custom-active;
+
+                                HorizontalLayout {
+                                    alignment: end;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        StatusPill {
+                                            label: is-tr ? "Aktif" : "Active";
+                                            tone: 0;
+                                            opacity: action-slot.is-active-now ? 1.0 : 0.0;
+                                            animate opacity { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                                        }
+                                    }
+                                }
+
+                                SecondaryButton {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: parent.width;
+                                    compact: true;
+                                    label: is-tr ? "Kullan" : "Use";
+                                    enabled: !action-slot.is-active-now && !root.busy;
+                                    opacity: action-slot.is-active-now ? 0.0 : (root.busy ? 0.65 : 1.0);
+                                    animate opacity { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                                    clicked => { root.select-provider(item.id); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Custom DoH URL Card (NextDNS personal ID / Control D / AdGuard Private / Self-hosted)
+                GhostCard {
+                    accented: root.custom-active && root.dns-enabled;
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 10px;
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Text {
+                                text: is-tr ? "Özel Şifreli DNS (Kendi DoH Adresin)" : "Custom Encrypted DNS (Your Own DoH URL)";
+                                color: Theme.text-primary;
+                                font-family: Theme.font-ui;
+                                font-size: 14px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                            if root.custom-active && root.dns-enabled : VerticalLayout {
+                                alignment: center;
+                                StatusPill {
+                                    label: is-tr ? "Aktif" : "Active";
+                                    tone: 0;
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: is-tr
+                                ? "Kişisel NextDNS, Control D, AdGuard Private veya kendi sunucunun HTTPS adresini girebilirsin. Kişisel adresin log dosyasına yazılmaz."
+                                : "Enter your personal NextDNS, Control D, AdGuard Private, or self-hosted HTTPS URL. Your private path is never written to logs.";
+                            color: Theme.text-secondary;
+                            font-family: Theme.font-ui;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            InputWell {
+                                horizontal-stretch: 2;
+                                text <=> root.custom-url;
+                                mono: true;
+                                placeholder: "https://dns.nextdns.io/profil-id";
+                                accepted => { root.apply-custom-doh(root.custom-url, root.custom-bootstrap); }
+                            }
+                            InputWell {
+                                horizontal-stretch: 1;
+                                text <=> root.custom-bootstrap;
+                                mono: true;
+                                placeholder: is-tr ? "Bootstrap IP (isteğe bağlı)" : "Bootstrap IP (optional)";
+                                accepted => { root.apply-custom-doh(root.custom-url, root.custom-bootstrap); }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            PrimaryButton {
+                                label: is-tr ? "Özel DNS'i Uygula" : "Apply Custom DNS";
+                                enabled: !root.busy && root.custom-url != "";
+                                clicked => { root.apply-custom-doh(root.custom-url, root.custom-bootstrap); }
+                            }
+                            if root.custom-active : VerticalLayout {
+                                alignment: center;
+                                SecondaryButton {
+                                    label: is-tr ? "Özel DNS'i Kaldır" : "Clear Custom DNS";
+                                    enabled: !root.busy;
+                                    clicked => { root.clear-custom-doh(); }
+                                }
+                            }
+                        }
+
+                        if root.custom-feedback != "" : Text {
+                            text: root.custom-feedback;
+                            color: Theme.warning;
+                            font-family: Theme.font-ui;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

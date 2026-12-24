@@ -191,3 +191,41 @@ int http_find_host(const uint8_t *p, size_t plen, size_t *off, size_t *len)
     }
     return 0;
 }
+
+int http_mutate_hostcase(uint8_t *p, size_t plen)
+{
+    size_t i = 0;
+
+    /* Skip the request line. */
+    while (i < plen && p[i] != '\n')
+        i++;
+    if (i < plen)
+        i++;
+
+    while (i < plen) {
+        size_t line_start = i, line_end;
+        if (p[i] == '\r' || p[i] == '\n')
+            break;
+        while (i < plen && p[i] != '\n')
+            i++;
+        line_end = i;
+        if (line_end > line_start && p[line_end - 1] == '\r')
+            line_end--;
+        if (i < plen)
+            i++;
+
+        if (line_end - line_start >= 5 &&
+            to_lower((char)p[line_start])     == 'h' &&
+            to_lower((char)p[line_start + 1]) == 'o' &&
+            to_lower((char)p[line_start + 2]) == 's' &&
+            to_lower((char)p[line_start + 3]) == 't' &&
+            p[line_start + 4] == ':') {
+            p[line_start]     = 'h';
+            p[line_start + 1] = 'O';
+            p[line_start + 2] = 's';
+            p[line_start + 3] = 'T';
+            return 1;
+        }
+    }
+    return 0;
+}

@@ -1,0 +1,575 @@
+import { Theme, DnsItemData, StrategyItemData, DiagCardData } from "theme.slint";
+import { IconShield, IconWand, IconGlobe, IconSearchCheck, IconSliders, IconRefresh } from "icons.slint";
+import { Divider } from "components.slint";
+import { OverviewView } from "views/overview.slint";
+import { WizardView } from "views/wizard.slint";
+import { DnsCenterView } from "views/dns_center.slint";
+import { SiteTestView } from "views/site_test.slint";
+import { DiagnosticsView } from "views/diagnostics.slint";
+
+component NavRailItem inherits Rectangle {
+    in property <string> label;
+    in property <int> icon-id: 0;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 40px;
+    border-radius: 12px;
+    background: transparent;
+
+    // Smooth diagonal emerald sheen border (exact uniform 1px!)
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        border-radius: 12px;
+        background: Theme.accent-edge-soft;
+        opacity: root.active ? 1.0 : 0.0;
+        animate opacity { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    }
+
+    HorizontalLayout {
+        padding: 1px;
+
+        Rectangle {
+            border-radius: 11px;
+            background: active ? Theme.accent-soft
+                : ta.pressed ? Theme.well-hover
+                : ta.has-hover ? Theme.well
+                : Theme.surface-1;
+            animate background { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+            ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.clicked(); }
+            }
+
+            HorizontalLayout {
+                padding-left: 11px;
+                padding-right: 11px;
+                spacing: 10px;
+                alignment: start;
+
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 18px;
+                        height: 18px;
+                        if icon-id == 0 : IconShield { stroke-color: active ? Theme.accent-1 : Theme.text-muted; }
+                        if icon-id == 1 : IconWand { stroke-color: active ? Theme.accent-1 : Theme.text-muted; }
+                        if icon-id == 2 : IconGlobe { stroke-color: active ? Theme.accent-1 : Theme.text-muted; }
+                        if icon-id == 3 : IconSearchCheck { stroke-color: active ? Theme.accent-1 : Theme.text-muted; }
+                        if icon-id == 4 : IconSliders { stroke-color: active ? Theme.accent-1 : Theme.text-muted; }
+                    }
+                }
+
+                Text {
+                    text: root.label;
+                    color: active ? Theme.text-primary : Theme.text-secondary;
+                    font-family: Theme.font-ui;
+                    font-size: 13px;
+                    font-weight: active ? 600 : 500;
+                    vertical-alignment: center;
+                    animate color { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                }
+            }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "GhostDPI 2.0.0";
+    icon: @image-url("../../../assets/logo-256.png");
+    default-font-family: "Onest";
+    preferred-width: 1080px;
+    preferred-height: 700px;
+    min-width: 920px;
+    min-height: 600px;
+    background: Theme.bg;
+
+    // Navigation & global state
+    in-out property <int> active-tab: 0; // 0=Overview, 1=Wizard, 2=DNS, 3=SiteTest, 4=Diagnostics
+    in-out property <bool> is-tr: true;
+    in-out property <bool> is-admin: true;
+    in-out property <bool> busy: false;
+    in-out property <string> ui-ram-label: "";
+
+    // Overview state
+    in-out property <bool> service-installed: false;
+    in-out property <bool> service-running: false;
+    in-out property <bool> manual-running: false;
+    in-out property <bool> files-verified: true;
+    in-out property <string> active-strategy-label: "Dengeli";
+    in-out property <string> active-dns-label: "Cloudflare (1.1.1.1)";
+    in-out property <string> quic-label: "QUIC Engelli";
+    in-out property <string> engine-ram-label: "—";
+    in-out property <string> status-banner: "";
+    in-out property <string> quick-site-input: "";
+
+    // Wizard state
+    in-out property <int> wizard-step: 1;
+    in-out property <int> wizard-goal: 0;
+    in-out property <float> wizard-progress: 0.0;
+    in-out property <string> wizard-progress-text: "";
+    in-out property <string> wizard-result-headline: "";
+    in-out property <string> wizard-result-summary: "";
+    in-out property <string> wizard-result-error: "";
+    in-out property <bool> wizard-has-hosts-warn: false;
+    in-out property <string> wizard-hosts-warn-text: "";
+
+    // DNS Center state
+    in-out property <bool> dns-enabled: true;
+    in-out property <bool> dns-racing: false;
+    in-out property <string> dns-category: "all";
+    in-out property <string> dns-sort: "default";
+    in-out property <string> dns-search: "";
+    in-out property <string> dns-race-summary: "";
+    in-out property <[DnsItemData]> dns-providers: [];
+    in-out property <string> custom-dns-url: "";
+    in-out property <string> custom-dns-bootstrap: "";
+    in-out property <string> custom-dns-feedback: "";
+    in-out property <bool> custom-dns-active: false;
+
+    // Site Test & Lists state
+    in-out property <bool> site-testing: false;
+    in-out property <string> site-test-input: "";
+    in-out property <bool> site-has-result: false;
+    in-out property <string> site-result-title: "";
+    in-out property <string> site-result-detail: "";
+    in-out property <string> site-result-meta: "";
+    in-out property <int> site-result-tone: 0;
+    in-out property <string> list-mode: "all";
+    in-out property <string> domain-input: "";
+    in-out property <[string]> active-domains: [];
+    in-out property <string> list-feedback: "";
+
+    // Diagnostics & Advanced state
+    in-out property <int> diag-sub-tab: 0;
+    in-out property <bool> running-diag: false;
+    in-out property <[DiagCardData]> diag-items: [];
+    in-out property <string> diag-feedback: "";
+    in-out property <[StrategyItemData]> strategies: [];
+    in-out property <bool> manual-strategy: false;
+    in-out property <bool> quic-enabled: true;
+    in-out property <bool> fake-md5sig: false;
+    in-out property <bool> split-multi: false;
+    in-out property <bool> http-hostcase: false;
+    in-out property <string> fake-sni: "";
+    in-out property <string> ttl-text: "0";
+    in-out property <string> adv-feedback: "";
+    in-out property <bool> manual-verbose: false;
+    in-out property <string> log-search: "";
+    in-out property <string> log-content: "";
+    in-out property <string> copy-feedback: "";
+    in-out property <string> lang-pref: "auto";
+    in-out property <bool> update-checking: false;
+    in-out property <string> update-status: "";
+    in-out property <bool> update-available: false;
+
+    // Callbacks wired in Rust
+    callback open-wizard();
+    callback toggle-service();
+    callback elevate-now();
+    callback open-mobile-guide();
+    callback wizard-accept-consent();
+    callback wizard-start-install(int);
+    callback open-hosts();
+    callback dns-toggle();
+    callback dns-select-category(string);
+    callback dns-select-sort(string);
+    callback dns-filter-search(string);
+    callback dns-run-race();
+    callback dns-select-provider(string);
+    callback dns-apply-custom(string, string);
+    callback dns-clear-custom();
+    callback run-site-test(string);
+    callback list-set-mode(string);
+    callback list-add-domain(string);
+    callback list-remove-domain(int);
+    callback list-add-bank-pack();
+    callback run-diagnostics();
+    callback copy-diag-report();
+    callback run-repair(int);
+    callback select-strategy(int);
+    callback reset-auto-strategy();
+    callback toggle-quic();
+    callback toggle-md5sig();
+    callback toggle-split-multi();
+    callback toggle-http-hostcase();
+    callback apply-advanced-extras(string, string);
+    callback toggle-manual-mode();
+    callback toggle-manual-verbose();
+    callback filter-logs(string);
+    callback refresh-logs();
+    callback copy-logs();
+    callback set-lang-pref(string);
+    callback launch-tray();
+    callback check-updates();
+    callback install-update();
+    callback uninstall-app();
+
+    HorizontalLayout {
+        width: 100%;
+        height: 100%;
+
+        // Left Obsidian Navigation Rail (244px fits full Turkish labels with zero elision)
+        Rectangle {
+            width: 244px;
+            background: Theme.surface-1;
+
+            VerticalLayout {
+                padding: 16px;
+                spacing: 6px;
+
+                // Brand lockup
+                HorizontalLayout {
+                    padding-left: 6px;
+                    padding-top: 4px;
+                    padding-bottom: 14px;
+                    spacing: 11px;
+                    alignment: start;
+
+                    Image {
+                        width: 32px;
+                        height: 32px;
+                        source: @image-url("../../../assets/logo-256.png");
+                        image-fit: contain;
+                    }
+
+                    VerticalLayout {
+                        spacing: 1px;
+                        alignment: center;
+                        Text {
+                            text: "GhostDPI";
+                            color: Theme.text-primary;
+                            font-family: Theme.font-ui;
+                            font-size: 16px;
+                            font-weight: 600;
+                        }
+                        Text {
+                            text: "by Artapa · v2.0.0";
+                            color: Theme.text-muted;
+                            font-family: Theme.font-ui;
+                            font-size: 11px;
+                        }
+                    }
+                }
+
+                NavRailItem {
+                    icon-id: 0;
+                    label: is-tr ? "Genel Bakış" : "Overview";
+                    active: root.active-tab == 0;
+                    clicked => { root.active-tab = 0; }
+                }
+                NavRailItem {
+                    icon-id: 1;
+                    label: is-tr ? "Kur / Onar Sihirbazı" : "Setup / Repair Wizard";
+                    active: root.active-tab == 1;
+                    clicked => { root.open-wizard(); }
+                }
+                NavRailItem {
+                    icon-id: 2;
+                    label: is-tr ? "DNS Merkezi (23)" : "DNS Center (23)";
+                    active: root.active-tab == 2;
+                    clicked => { root.active-tab = 2; }
+                }
+                NavRailItem {
+                    icon-id: 3;
+                    label: is-tr ? "Site Testi ve Listeler" : "Site Test & Lists";
+                    active: root.active-tab == 3;
+                    clicked => { root.active-tab = 3; }
+                }
+                NavRailItem {
+                    icon-id: 4;
+                    label: is-tr ? "Tanılama ve Gelişmiş" : "Diagnostics & Advanced";
+                    active: root.active-tab == 4;
+                    clicked => {
+                        root.active-tab = 4;
+                        root.refresh-logs();
+                    }
+                }
+
+                Rectangle { vertical-stretch: 1; }
+
+                // Subtle bottom footer: status + UI RAM telemetry + quick update check
+                Rectangle {
+                    vertical-stretch: 0;
+                    border-radius: 12px;
+                    background: Theme.border-soft;
+
+                    VerticalLayout {
+                        padding: 1px;
+
+                        Rectangle {
+                            border-radius: 11px;
+                            background: Theme.well;
+
+                            VerticalLayout {
+                                padding: 11px;
+                                spacing: 8px;
+                                alignment: start;
+
+                                VerticalLayout {
+                                    spacing: 4px;
+                                    HorizontalLayout {
+                                        spacing: 7px;
+                                        alignment: start;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            Rectangle {
+                                                width: 7px;
+                                                height: 7px;
+                                                border-radius: 4px;
+                                                background: (service-running || manual-running) ? Theme.accent-1
+                                                    : service-installed ? Theme.danger
+                                                    : Theme.warning;
+                                                animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                                            }
+                                        }
+                                        Text {
+                                            text: service-running
+                                                ? (is-tr ? "Koruma Aktif" : "Protection Active")
+                                                : manual-running
+                                                    ? (is-tr ? "Geçici Mod Aktif" : "Temp Mode Active")
+                                                    : service-installed
+                                                        ? (is-tr ? "Hizmet Durduruldu" : "Service Stopped")
+                                                        : (is-tr ? "Kurulum Bekleniyor" : "Setup Needed");
+                                            color: Theme.text-primary;
+                                            font-family: Theme.font-ui;
+                                            font-size: 12px;
+                                            font-weight: 500;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                    Text {
+                                        text: root.ui-ram-label != "" ? root.ui-ram-label : "Artapa · Zero WebView2";
+                                        color: Theme.text-muted;
+                                        font-family: Theme.font-mono;
+                                        font-size: 10.5px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+
+                                Divider {}
+
+                                // Quick one-click update check / install right in the bottom-left sidebar
+                                Rectangle {
+                                    height: 28px;
+                                    border-radius: 8px;
+                                    background: root.update-available
+                                        ? (upd-ta.pressed ? Theme.accent-3 : upd-ta.has-hover ? Theme.accent-2 : Theme.accent-soft)
+                                        : (upd-ta.pressed ? Theme.well-pressed : upd-ta.has-hover ? Theme.well-hover : transparent);
+                                    opacity: root.update-checking ? 0.6 : 1.0;
+                                    animate background { duration: 140ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                                    animate opacity { duration: 140ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+                                    upd-ta := TouchArea {
+                                        enabled: !root.update-checking && !root.busy;
+                                        mouse-cursor: (!root.update-checking && !root.busy) ? pointer : default;
+                                        clicked => {
+                                            if root.update-available {
+                                                root.install-update();
+                                            } else {
+                                                root.check-updates();
+                                            }
+                                        }
+                                    }
+
+                                    HorizontalLayout {
+                                        padding-left: 6px;
+                                        padding-right: 6px;
+                                        spacing: 7px;
+                                        alignment: start;
+
+                                        VerticalLayout {
+                                            alignment: center;
+                                            IconRefresh {
+                                                stroke-color: root.update-available
+                                                    ? (upd-ta.has-hover ? Theme.accent-on : Theme.accent-1)
+                                                    : (upd-ta.has-hover ? Theme.text-primary : Theme.text-muted);
+                                            }
+                                        }
+
+                                        Text {
+                                            text: root.update-checking
+                                                ? (is-tr ? "Denetleniyor..." : "Checking...")
+                                                : root.update-available
+                                                    ? (is-tr ? "Güncellemeyi Kur" : "Install Update")
+                                                    : (is-tr ? "Güncelleme Kontrol Et" : "Check Updates");
+                                            color: root.update-available
+                                                ? (upd-ta.has-hover ? Theme.accent-on : Theme.positive)
+                                                : (upd-ta.has-hover ? Theme.text-primary : Theme.text-secondary);
+                                            font-family: Theme.font-ui;
+                                            font-size: 11.5px;
+                                            font-weight: root.update-available ? 600 : 500;
+                                            vertical-alignment: center;
+                                            animate color { duration: 140ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                                        }
+                                    }
+                                }
+
+                                if root.update-status != "" : Text {
+                                    text: root.update-status;
+                                    color: root.update-available ? Theme.positive : Theme.text-muted;
+                                    font-family: Theme.font-ui;
+                                    font-size: 10.5px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Crisp 1px obsidian divider between rail and main stage
+        Rectangle {
+            width: 1px;
+            background: Theme.border-soft;
+        }
+
+        // Main Content Stage
+        Rectangle {
+            horizontal-stretch: 1;
+            background: Theme.bg;
+            clip: true;
+
+            if root.active-tab == 0 : OverviewView {
+                is-tr: root.is-tr;
+                is-admin: root.is-admin;
+                service-installed: root.service-installed;
+                service-running: root.service-running;
+                manual-running: root.manual-running;
+                files-verified: root.files-verified;
+                busy: root.busy;
+                active-strategy-label: root.active-strategy-label;
+                active-dns-label: root.active-dns-label;
+                quic-label: root.quic-label;
+                engine-ram-label: root.engine-ram-label;
+                status-banner: root.status-banner;
+                quick-site-input <=> root.quick-site-input;
+                open-wizard => { root.open-wizard(); }
+                toggle-service => { root.toggle-service(); }
+                elevate-now => { root.elevate-now(); }
+                open-dns-center => { root.active-tab = 2; }
+                open-mobile-guide => { root.open-mobile-guide(); }
+                run-quick-site-test(url) => {
+                    root.site-test-input = url;
+                    root.active-tab = 3;
+                    root.run-site-test(url);
+                }
+            }
+
+            if root.active-tab == 1 : WizardView {
+                is-tr: root.is-tr;
+                step <=> root.wizard-step;
+                selected-goal <=> root.wizard-goal;
+                busy: root.busy;
+                progress: root.wizard-progress;
+                progress-text: root.wizard-progress-text;
+                result-headline: root.wizard-result-headline;
+                result-summary: root.wizard-result-summary;
+                result-error: root.wizard-result-error;
+                has-hosts-pin-warn: root.wizard-has-hosts-warn;
+                hosts-pin-warn-text: root.wizard-hosts-warn-text;
+                accept-consent => { root.wizard-accept-consent(); }
+                start-install(goal) => { root.wizard-start-install(goal); }
+                open-hosts => { root.open-hosts(); }
+                finish-wizard => { root.active-tab = 0; }
+            }
+
+            if root.active-tab == 2 : DnsCenterView {
+                is-tr: root.is-tr;
+                dns-enabled: root.dns-enabled;
+                racing: root.dns-racing;
+                busy: root.busy;
+                active-category: root.dns-category;
+                active-sort: root.dns-sort;
+                search-query <=> root.dns-search;
+                race-summary: root.dns-race-summary;
+                providers: root.dns-providers;
+                custom-url <=> root.custom-dns-url;
+                custom-bootstrap <=> root.custom-dns-bootstrap;
+                custom-feedback: root.custom-dns-feedback;
+                custom-active: root.custom-dns-active;
+                toggle-dns => { root.dns-toggle(); }
+                select-category(cat) => { root.dns-select-category(cat); }
+                select-sort(s) => { root.dns-select-sort(s); }
+                filter-search(q) => { root.dns-filter-search(q); }
+                run-speed-race => { root.dns-run-race(); }
+                select-provider(id) => { root.dns-select-provider(id); }
+                apply-custom-doh(u, b) => { root.dns-apply-custom(u, b); }
+                clear-custom-doh => { root.dns-clear-custom(); }
+            }
+
+            if root.active-tab == 3 : SiteTestView {
+                is-tr: root.is-tr;
+                busy: root.busy;
+                testing: root.site-testing;
+                test-input <=> root.site-test-input;
+                has-test-result: root.site-has-result;
+                test-title: root.site-result-title;
+                test-detail: root.site-result-detail;
+                test-meta: root.site-result-meta;
+                test-tone: root.site-result-tone;
+                list-mode: root.list-mode;
+                domain-input <=> root.domain-input;
+                active-domains: root.active-domains;
+                list-feedback: root.list-feedback;
+                run-site-test(u) => { root.run-site-test(u); }
+                set-list-mode(m) => { root.list-set-mode(m); }
+                add-domain(d) => { root.list-add-domain(d); }
+                remove-domain(i) => { root.list-remove-domain(i); }
+                add-turkish-bank-pack => { root.list-add-bank-pack(); }
+            }
+
+            if root.active-tab == 4 : DiagnosticsView {
+                is-tr: root.is-tr;
+                busy: root.busy;
+                sub-tab <=> root.diag-sub-tab;
+                running-diag: root.running-diag;
+                diag-items: root.diag-items;
+                diag-feedback: root.diag-feedback;
+                strategies: root.strategies;
+                manual-strategy: root.manual-strategy;
+                quic-enabled: root.quic-enabled;
+                fake-md5sig: root.fake-md5sig;
+                split-multi: root.split-multi;
+                http-hostcase: root.http-hostcase;
+                fake-sni <=> root.fake-sni;
+                ttl-text <=> root.ttl-text;
+                adv-feedback: root.adv-feedback;
+                manual-running: root.manual-running;
+                manual-verbose: root.manual-verbose;
+                log-search <=> root.log-search;
+                log-content: root.log-content;
+                copy-feedback: root.copy-feedback;
+                lang-pref: root.lang-pref;
+                update-checking: root.update-checking;
+                update-status: root.update-status;
+                update-available: root.update-available;
+                run-diagnostics => { root.run-diagnostics(); }
+                copy-diag-report => { root.copy-diag-report(); }
+                run-repair(i) => { root.run-repair(i); }
+                select-strategy(i) => { root.select-strategy(i); }
+                reset-auto-strategy => { root.reset-auto-strategy(); }
+                toggle-quic => { root.toggle-quic(); }
+                toggle-md5sig => { root.toggle-md5sig(); }
+                toggle-split-multi => { root.toggle-split-multi(); }
+                toggle-http-hostcase => { root.toggle-http-hostcase(); }
+                apply-advanced-extras(sni, ttl) => { root.apply-advanced-extras(sni, ttl); }
+                toggle-manual-mode => { root.toggle-manual-mode(); }
+                toggle-manual-verbose => { root.toggle-manual-verbose(); }
+                filter-logs(q) => { root.filter-logs(q); }
+                refresh-logs => { root.refresh-logs(); }
+                copy-logs => { root.copy-logs(); }
+                set-lang-pref(l) => { root.set-lang-pref(l); }
+                launch-tray => { root.launch-tray(); }
+                check-updates => { root.check-updates(); }
+                install-update => { root.install-update(); }
+                uninstall-app => { root.uninstall-app(); }
+            }
+        }
+    }
+}

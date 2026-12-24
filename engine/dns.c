@@ -20,27 +20,59 @@ typedef struct {
     size_t count;
     const wchar_t *hosts[MAX_SERVERS];
     const wchar_t *paths[MAX_SERVERS];
+    INTERNET_PORT port;          /* 0 = INTERNET_DEFAULT_HTTPS_PORT (443) */
+    const char *bootstrap_ip;    /* optional IPv4 answered in memory for hostname DoH */
 } doh_profile;
 
-/* Addressed by IP with verified IP TLS certificates: reaching them needs no DNS lookup.
+/* 15 direct IP-SAN HTTP/2 profiles (zero DNS bootstrap) + 8 bootstrap-IP hostname profiles.
  * The first profile is the default. */
 static const doh_profile PROFILES[] = {
-    { "cloudflare",         2, { L"1.1.1.1",       L"1.0.0.1",         NULL },
-                               { L"/dns-query",    L"/dns-query",      NULL } },
-    { "standard",           3, { L"1.1.1.1",       L"8.8.8.8",         L"9.9.9.9" },
-                               { L"/dns-query",    L"/dns-query",      L"/dns-query" } },
-    { "adblock",            2, { L"94.140.14.14",  L"94.140.15.15",    NULL },
-                               { L"/dns-query",    L"/dns-query",      NULL } },
-    { "google",             2, { L"8.8.8.8",       L"8.8.4.4",         NULL },
-                               { L"/dns-query",    L"/dns-query",      NULL } },
-    { "quad9",              2, { L"9.9.9.9",       L"149.112.112.112", NULL },
-                               { L"/dns-query",    L"/dns-query",      NULL } },
-    { "cloudflare-sec",     2, { L"1.1.1.2",       L"1.0.0.2",         NULL },
-                               { L"/dns-query",    L"/dns-query",      NULL } },
-    { "adguard-unfiltered", 2, { L"94.140.14.140", L"94.140.14.141",   NULL },
-                               { L"/dns-query",    L"/dns-query",      NULL } },
-    { "dnssb",              2, { L"45.11.45.11",   L"185.222.222.222", NULL },
-                               { L"/dns-query",    L"/dns-query",      NULL } },
+    { "cloudflare",          2, { L"1.1.1.1",              L"1.0.0.1",         NULL },
+                                { L"/dns-query",           L"/dns-query",      NULL }, 0, NULL },
+    { "standard",            3, { L"1.1.1.1",              L"8.8.8.8",         L"9.9.9.9" },
+                                { L"/dns-query",           L"/dns-query",      L"/dns-query" }, 0, NULL },
+    { "adblock",             2, { L"94.140.14.14",         L"94.140.15.15",    NULL },
+                                { L"/dns-query",           L"/dns-query",      NULL }, 0, NULL },
+    { "google",              2, { L"8.8.8.8",              L"8.8.4.4",         NULL },
+                                { L"/dns-query",           L"/dns-query",      NULL }, 0, NULL },
+    { "quad9",               2, { L"9.9.9.9",              L"149.112.112.112", NULL },
+                                { L"/dns-query",           L"/dns-query",      NULL }, 0, NULL },
+    { "cloudflare-sec",      2, { L"1.1.1.2",              L"1.0.0.2",         NULL },
+                                { L"/dns-query",           L"/dns-query",      NULL }, 0, NULL },
+    { "cloudflare-family",   2, { L"1.1.1.3",              L"1.0.0.3",         NULL },
+                                { L"/dns-query",           L"/dns-query",      NULL }, 0, NULL },
+    { "quad9-ecs",           2, { L"9.9.9.11",             L"149.112.112.11",  NULL },
+                                { L"/dns-query",           L"/dns-query",      NULL }, 0, NULL },
+    { "quad9-unfiltered",    2, { L"9.9.9.10",             L"149.112.112.10",  NULL },
+                                { L"/dns-query",           L"/dns-query",      NULL }, 0, NULL },
+    { "adguard-unfiltered",  2, { L"94.140.14.140",        L"94.140.14.141",   NULL },
+                                { L"/dns-query",           L"/dns-query",      NULL }, 0, NULL },
+    { "adguard-family",      2, { L"94.140.14.15",         L"94.140.15.16",    NULL },
+                                { L"/dns-query",           L"/dns-query",      NULL }, 0, NULL },
+    { "opendns",             2, { L"208.67.222.222",       L"208.67.220.220",  NULL },
+                                { L"/dns-query",           L"/dns-query",      NULL }, 0, NULL },
+    { "opendns-family",      2, { L"208.67.222.123",       L"208.67.220.123",  NULL },
+                                { L"/dns-query",           L"/dns-query",      NULL }, 0, NULL },
+    { "dnssb",               2, { L"45.11.45.11",          L"185.222.222.222", NULL },
+                                { L"/dns-query",           L"/dns-query",      NULL }, 0, NULL },
+    { "gcore",               2, { L"95.85.95.85",          L"2.56.220.2",      NULL },
+                                { L"/dns-query",           L"/dns-query",      NULL }, 0, NULL },
+    { "controld-unfiltered", 1, { L"freedns.controld.com", NULL,               NULL },
+                                { L"/p0",                  NULL,               NULL }, 0, "76.76.2.0" },
+    { "controld-malware",    1, { L"freedns.controld.com", NULL,               NULL },
+                                { L"/p1",                  NULL,               NULL }, 0, "76.76.2.1" },
+    { "controld-adblock",    1, { L"freedns.controld.com", NULL,               NULL },
+                                { L"/p2",                  NULL,               NULL }, 0, "76.76.2.2" },
+    { "controld-family",     1, { L"freedns.controld.com", NULL,               NULL },
+                                { L"/p3",                  NULL,               NULL }, 0, "76.76.2.4" },
+    { "cleanbrowsing-sec",   1, { L"doh.cleanbrowsing.org", NULL,              NULL },
+                                { L"/doh/security-filter/", NULL,              NULL }, 0, "185.228.168.9" },
+    { "cleanbrowsing-family",1, { L"doh.cleanbrowsing.org", NULL,              NULL },
+                                { L"/doh/family-filter/",   NULL,              NULL }, 0, "185.228.168.168" },
+    { "wikimedia",           1, { L"wikimedia-dns.org",    NULL,               NULL },
+                                { L"/dns-query",           NULL,               NULL }, 0, "185.71.138.138" },
+    { "nextdns",             1, { L"dns.nextdns.io",       NULL,               NULL },
+                                { L"/dns-query",           NULL,               NULL }, 0, "45.90.28.0" },
 };
 #define PROFILE_COUNT (sizeof PROFILES / sizeof PROFILES[0])
 
@@ -82,6 +114,12 @@ typedef struct {
 } doh_inflight;
 
 static const doh_profile *g_profile = &PROFILES[0];
+static doh_profile g_custom_profile;
+static wchar_t g_custom_host_w[256];
+static wchar_t g_custom_path_w[256];
+static char g_boot_host[256];       /* lower-case DoH hostname guarded against DNS loops */
+static UINT8 g_boot_ipv4[4];        /* pinned IPv4 returned in memory when g_has_boot_ip */
+static int g_has_boot_ip;
 static SRWLOCK g_http_lock = SRWLOCK_INIT;
 static doh_pool *g_http;
 static volatile LONG g_preferred;   /* index of the server that answered last */
@@ -139,6 +177,209 @@ const char *dns_active_profile(void)
     return g_profile ? g_profile->name : PROFILES[0].name;
 }
 
+int dns_parse_ipv4(const char *s, UINT8 out[4])
+{
+    int part;
+    const char *p = s;
+
+    if (!s || !s[0])
+        return 0;
+    for (part = 0; part < 4; part++) {
+        unsigned val = 0;
+        int digits = 0;
+        if (*p < '0' || *p > '9')
+            return 0;
+        if (*p == '0' && p[1] >= '0' && p[1] <= '9')
+            return 0;                          /* reject ambiguous leading zeroes */
+        while (*p >= '0' && *p <= '9') {
+            val = val * 10u + (unsigned)(*p - '0');
+            if (++digits > 3 || val > 255u)
+                return 0;
+            p++;
+        }
+        out[part] = (UINT8)val;
+        if (part < 3) {
+            if (*p != '.')
+                return 0;
+            p++;
+        }
+    }
+    if (*p != '\0')
+        return 0;
+    if ((out[0] == 0 && out[1] == 0 && out[2] == 0 && out[3] == 0) ||
+        (out[0] == 255 && out[1] == 255 && out[2] == 255 && out[3] == 255))
+        return 0;
+    return 1;
+}
+
+int dns_parse_custom_url(const char *url, char *host, size_t host_cap,
+                         UINT16 *port, char *path, size_t path_cap)
+{
+    const char *p, *auth_end, *host_end;
+    size_t hlen, plen, i;
+    UINT16 parsed_port = INTERNET_DEFAULT_HTTPS_PORT;
+
+    if (!url || !host || host_cap < 2 || !port || !path || path_cap < 12)
+        return 0;
+    if (_strnicmp(url, "https://", 8) != 0)
+        return 0;
+    p = url + 8;
+    auth_end = p;
+    while (*auth_end && *auth_end != '/') {
+        unsigned char c = (unsigned char)*auth_end;
+        if (c <= 0x20 || c >= 0x7F || c == '@' || c == '?' || c == '#' || c == '\\')
+            return 0;
+        auth_end++;
+    }
+    if (auth_end == p)
+        return 0;
+
+    if (*p == '[') {
+        const char *close = memchr(p + 1, ']', (size_t)(auth_end - (p + 1)));
+        int has_colon = 0;
+        if (!close || close == p + 1)
+            return 0;
+        hlen = (size_t)(close - (p + 1));
+        if (hlen >= host_cap || hlen > 64)
+            return 0;
+        for (i = 0; i < hlen; i++) {
+            char c = p[1 + i];
+            int hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+            if (c == ':')
+                has_colon = 1;
+            else if (!hex)
+                return 0;
+            host[i] = (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;
+        }
+        if (!has_colon)
+            return 0;
+        host[hlen] = '\0';
+        host_end = close + 1;
+    } else {
+        host_end = p;
+        while (host_end < auth_end && *host_end != ':')
+            host_end++;
+        hlen = (size_t)(host_end - p);
+        if (hlen == 0 || hlen > 253 || hlen >= host_cap)
+            return 0;
+        if (p[0] == '.' || p[0] == '-' || p[hlen - 1] == '.' || p[hlen - 1] == '-')
+            return 0;
+        for (i = 0; i < hlen; i++) {
+            char c = p[i];
+            int ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                     (c >= '0' && c <= '9') || c == '.' || c == '-';
+            if (!ok || (c == '.' && p[i - 1] == '.'))
+                return 0;
+            host[i] = (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;
+        }
+        host[hlen] = '\0';
+    }
+
+    if (host_end < auth_end) {
+        unsigned pv = 0;
+        int digits = 0;
+        if (*host_end != ':')
+            return 0;
+        host_end++;
+        if (host_end >= auth_end)
+            return 0;
+        while (host_end < auth_end) {
+            if (*host_end < '0' || *host_end > '9')
+                return 0;
+            pv = pv * 10u + (unsigned)(*host_end - '0');
+            if (++digits > 5 || pv > 65535u)
+                return 0;
+            host_end++;
+        }
+        if (pv == 0)
+            return 0;
+        parsed_port = (UINT16)pv;
+    }
+
+    if (*auth_end == '\0') {
+        strcpy_s(path, path_cap, "/dns-query");
+    } else {
+        plen = strlen(auth_end);
+        if (plen == 0 || plen >= path_cap)
+            return 0;
+        for (i = 0; i < plen; i++) {
+            unsigned char c = (unsigned char)auth_end[i];
+            if (c <= 0x20 || c >= 0x7F || c == '#' || c == '\\')
+                return 0;
+        }
+        memcpy(path, auth_end, plen + 1);
+    }
+    *port = parsed_port;
+    return 1;
+}
+
+static int is_ip_literal(const char *s)
+{
+    UINT8 dummy[4];
+    return dns_parse_ipv4(s, dummy) || strchr(s, ':') != NULL;
+}
+
+int dns_is_bootstrap_host(const char *name)
+{
+    return g_boot_host[0] != 0 && name != NULL && _stricmp(name, g_boot_host) == 0;
+}
+
+static int skip_dns_name(const UINT8 *m, size_t len, size_t pos, size_t *out_pos);
+static UINT16 rd16_be(const UINT8 *p);
+
+size_t dns_bootstrap_reply(const UINT8 *query, size_t qlen, UINT8 *out, size_t cap)
+{
+    char name[256];
+    size_t pos = 12, hdr_q;
+    UINT16 qtype, qclass;
+
+    if (!g_has_boot_ip || !g_boot_host[0] || !query || !out)
+        return 0;
+    if (!dns_question_name(query, qlen, name, sizeof name) || _stricmp(name, g_boot_host) != 0)
+        return 0;
+    if (!skip_dns_name(query, qlen, pos, &pos) || pos + 4 > qlen)
+        return 0;
+    qtype = rd16_be(query + pos);
+    qclass = rd16_be(query + pos + 2);
+    if (qclass != 1)
+        return 0;
+    hdr_q = pos + 4;
+
+    if (qtype == 1) {                          /* A -> pinned IPv4 (TTL 300s) */
+        size_t total = hdr_q + 16;
+        if (total > cap)
+            return 0;
+        memcpy(out, query, hdr_q);
+        out[2] = (UINT8)(0x80 | (query[2] & 0x01));
+        out[3] = 0x80;
+        out[4] = 0; out[5] = 1;
+        out[6] = 0; out[7] = 1;
+        out[8] = 0; out[9] = 0;
+        out[10] = 0; out[11] = 0;
+        out[hdr_q]      = 0xC0; out[hdr_q + 1]  = 0x0C;
+        out[hdr_q + 2]  = 0;    out[hdr_q + 3]  = 1;
+        out[hdr_q + 4]  = 0;    out[hdr_q + 5]  = 1;
+        out[hdr_q + 6]  = 0;    out[hdr_q + 7]  = 0;
+        out[hdr_q + 8]  = 1;    out[hdr_q + 9]  = 44;  /* TTL = 300 s */
+        out[hdr_q + 10] = 0;    out[hdr_q + 11] = 4;
+        memcpy(out + hdr_q + 12, g_boot_ipv4, 4);
+        return total;
+    }
+    if (qtype == 28 || qtype == 65) {          /* AAAA / HTTPS -> clean NOERROR NODATA */
+        if (hdr_q > cap)
+            return 0;
+        memcpy(out, query, hdr_q);
+        out[2] = (UINT8)(0x80 | (query[2] & 0x01));
+        out[3] = 0x80;
+        out[4] = 0; out[5] = 1;
+        out[6] = 0; out[7] = 0;
+        out[8] = 0; out[9] = 0;
+        out[10] = 0; out[11] = 0;
+        return hdr_q;
+    }
+    return 0;
+}
+
 static void dns_release(void)
 {
     if (InterlockedDecrement(&g_inflight) == 0 && g_idle)
@@ -182,7 +423,8 @@ static doh_pool *doh_pool_create(const doh_profile *prof)
     WinHttpSetOption(p->session, WINHTTP_OPTION_FAILED_CONNECTION_RETRIES, &retries, sizeof retries);
 #endif
     for (i = 0; i < prof->count; i++)
-        p->connect[i] = WinHttpConnect(p->session, prof->hosts[i], INTERNET_DEFAULT_HTTPS_PORT, 0);
+        p->connect[i] = WinHttpConnect(p->session, prof->hosts[i],
+                                       prof->port ? prof->port : INTERNET_DEFAULT_HTTPS_PORT, 0);
     return p;
 }
 
@@ -242,12 +484,74 @@ void dns_reset_connections(void)
     doh_pool_release(old);
 }
 
+static void ascii_to_wide(const char *src, wchar_t *dst, size_t cap)
+{
+    size_t i = 0;
+    while (src[i] && i + 1 < cap) {
+        dst[i] = (wchar_t)(unsigned char)src[i];
+        i++;
+    }
+    dst[i] = 0;
+}
+
+static void wide_to_lower_ascii(const wchar_t *src, char *dst, size_t cap)
+{
+    size_t i = 0;
+    while (src[i] && i + 1 < cap) {
+        char c = (char)(src[i] & 0x7F);
+        dst[i] = (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;
+        i++;
+    }
+    dst[i] = 0;
+}
+
 int dns_init(void)
 {
-    const doh_profile *prof = find_profile(g_opts.dns_profile);
+    const doh_profile *prof;
+    const char *boot_ip = NULL;
     doh_pool *p;
 
-    g_profile = prof ? prof : &PROFILES[0];
+    g_boot_host[0] = 0;
+    g_has_boot_ip = 0;
+
+    if (g_opts.dns_url && g_opts.dns_url[0]) {
+        char host[256], path[256];
+        UINT16 port = INTERNET_DEFAULT_HTTPS_PORT;
+        if (!dns_parse_custom_url(g_opts.dns_url, host, sizeof host, &port, path, sizeof path))
+            return 0;
+        ascii_to_wide(host, g_custom_host_w, sizeof g_custom_host_w / sizeof g_custom_host_w[0]);
+        ascii_to_wide(path, g_custom_path_w, sizeof g_custom_path_w / sizeof g_custom_path_w[0]);
+        memset(&g_custom_profile, 0, sizeof g_custom_profile);
+        g_custom_profile.name = "custom";
+        g_custom_profile.count = 1;
+        g_custom_profile.hosts[0] = g_custom_host_w;
+        g_custom_profile.paths[0] = g_custom_path_w;
+        g_custom_profile.port = port;
+        g_custom_profile.bootstrap_ip = g_opts.dns_bootstrap;
+        prof = &g_custom_profile;
+        if (!is_ip_literal(host)) {
+            strcpy_s(g_boot_host, sizeof g_boot_host, host);
+            boot_ip = g_opts.dns_bootstrap;
+        }
+    } else {
+        prof = find_profile(g_opts.dns_profile);
+        if (!prof)
+            prof = &PROFILES[0];
+        if (prof->bootstrap_ip || (g_opts.dns_bootstrap && g_opts.dns_bootstrap[0])) {
+            char h[256];
+            wide_to_lower_ascii(prof->hosts[0], h, sizeof h);
+            if (!is_ip_literal(h)) {
+                strcpy_s(g_boot_host, sizeof g_boot_host, h);
+                boot_ip = (g_opts.dns_bootstrap && g_opts.dns_bootstrap[0])
+                              ? g_opts.dns_bootstrap
+                              : prof->bootstrap_ip;
+            }
+        }
+    }
+    if (g_boot_host[0] && boot_ip && boot_ip[0] && dns_parse_ipv4(boot_ip, g_boot_ipv4))
+        g_has_boot_ip = 1;
+
+    g_profile = prof;
     g_preferred = 0;
     g_stopping = 0;
     g_inflight = 1;
@@ -319,6 +623,8 @@ void dns_shutdown(void)
         DestroyThreadpoolEnvironment(&g_env);
         g_env_init = 0;
     }
+    g_boot_host[0] = 0;
+    g_has_boot_ip = 0;
     dns_cache_clear();
     AcquireSRWLockExclusive(&g_http_lock);
     old = g_http;
@@ -1029,6 +1335,17 @@ void dns_handle_packet(HANDLE h, const UINT8 *pkt, UINT len, const WINDIVERT_ADD
         !dns_question_name((const UINT8 *)data, dlen, name, sizeof name) ||
         !dns_name_is_public(name)) {
         dns_send_checked(h, pkt, len, addr);
+        return;
+    }
+    if (dns_is_bootstrap_host(name)) {
+        alen = dns_bootstrap_reply((const UINT8 *)data, dlen, answer, sizeof answer);
+        if (alen > 0) {
+            dns_send_reply_packet(h, pkt, len, addr, (const UINT8 *)data, dlen, answer, alen);
+            if (g_opts.verbose && !g_stopping)
+                log_msg("dns: %s answered from bootstrap\n", name);
+        } else {
+            dns_send_checked(h, pkt, len, addr);
+        }
         return;
     }
     if (dns_cache_lookup((const UINT8 *)data, dlen, answer, sizeof answer, &alen)) {

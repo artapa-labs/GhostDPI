@@ -41,9 +41,9 @@ static void test_tls(void)
     check(!tls_find_sni(hello, len, &off, &n), "non-ClientHello rejected");
 }
 
-/* An IPv4/TCP packet between 192.168.1.1:50000 and 8.8.8.8:443 with valid checksums: a SYN-ACK
- * from the server arriving with `ttl`, or data to the server sent with `ttl`. */
-static UINT make_tcp(UINT8 *buf, UINT32 seq, const UINT8 *payload, UINT plen, int synack, UINT8 ttl)
+/* An IPv4/TCP packet between 192.168.1.1:50000 and 8.8.8.8:rport with valid checksums. */
+static UINT make_tcp_port(UINT8 *buf, UINT16 rport, UINT32 seq, const UINT8 *payload, UINT plen,
+                          int synack, UINT8 ttl)
 {
     PWINDIVERT_IPHDR ip = (PWINDIVERT_IPHDR)buf;
     PWINDIVERT_TCPHDR tcp = (PWINDIVERT_TCPHDR)(buf + 20);
@@ -54,11 +54,38 @@ static UINT make_tcp(UINT8 *buf, UINT32 seq, const UINT8 *payload, UINT plen, in
     ip->TTL = ttl; ip->Protocol = 6;
     ip->SrcAddr = synack ? 0x08080808u : 0x0101A8C0u;     /* 192.168.1.1 <-> 8.8.8.8 */
     ip->DstAddr = synack ? 0x0101A8C0u : 0x08080808u;
-    tcp->SrcPort = bswap16(synack ? 443 : 50000); tcp->DstPort = bswap16(synack ? 50000 : 443);
+    tcp->SrcPort = bswap16(synack ? rport : 50000); tcp->DstPort = bswap16(synack ? 50000 : rport);
     tcp->SeqNum = bswap32(seq); tcp->AckNum = bswap32(2000);
     tcp->HdrLength = 5; tcp->Ack = 1; tcp->Syn = synack ? 1 : 0; tcp->Psh = synack ? 0 : 1;
     tcp->Window = bswap16(64240);
     if (plen) memcpy(buf + 40, payload, plen);
+    WinDivertHelperCalcChecksums(buf, total, NULL, 0);
+    return total;
+}
+
+static UINT make_tcp(UINT8 *buf, UINT32 seq, const UINT8 *payload, UINT plen, int synack, UINT8 ttl)
+{
+    return make_tcp_port(buf, 443, seq, payload, plen, synack, ttl);
+}
+
+static UINT make_tcp6(UINT8 *buf, UINT32 seq, const UINT8 *payload, UINT plen)
+{
+    PWINDIVERT_IPV6HDR ip6 = (PWINDIVERT_IPV6HDR)buf;
+    PWINDIVERT_TCPHDR tcp = (PWINDIVERT_TCPHDR)(buf + 40);
+    UINT total = 60 + plen;
+
+    memset(buf, 0, 60);
+    ip6->Version = 6;
+    ip6->Length = bswap16((UINT16)(20 + plen));
+    ip6->NextHdr = 6;
+    ip6->HopLimit = 128;
+    ((UINT8 *)ip6->SrcAddr)[0] = 0x20; ((UINT8 *)ip6->SrcAddr)[1] = 0x01; ((UINT8 *)ip6->SrcAddr)[15] = 1;
+    ((UINT8 *)ip6->DstAddr)[0] = 0x26; ((UINT8 *)ip6->DstAddr)[1] = 0x06; ((UINT8 *)ip6->DstAddr)[15] = 2;
+    tcp->SrcPort = bswap16(50000); tcp->DstPort = bswap16(443);
+    tcp->SeqNum = bswap32(seq); tcp->AckNum = bswap32(2000);
+    tcp->HdrLength = 5; tcp->Ack = 1; tcp->Psh = 1;
+    tcp->Window = bswap16(64240);
+    if (plen) memcpy(buf + 60, payload, plen);
     WinDivertHelperCalcChecksums(buf, total, NULL, 0);
     return total;
 }
@@ -141,9 +168,11 @@ static int sent_rebuilds(const UINT8 *data, UINT dlen, UINT32 seq0, const char *
     memset(got, 0, dlen);
     for (i = 0; i < g_nsent && i < 32; i++) {
         const UINT8 *p = g_sent[i].pkt;
+        PWINDIVERT_TCPHDR tcp = (PWINDIVERT_TCPHDR)(p + 20);
         UINT plen = g_sent[i].len - 40;
-        UINT32 off = bswap32(((PWINDIVERT_TCPHDR)(p + 20))->SeqNum) - seq0;
-        if (!tcp_checksum_valid(p, g_sent[i].len) || p[8] != 128 || off >= dlen || plen > dlen - off)
+        UINT32 off = bswap32(tcp->SeqNum) - seq0;
+        if (tcp->HdrLength != 5 || !tcp_checksum_valid(p, g_sent[i].len) ||
+            p[8] != 128 || off >= dlen || plen > dlen - off)
             continue;
         if ((name && contains(p + 40, plen, name)) || memcmp(p + 40, data + off, plen) != 0)
             return 0;
@@ -166,7 +195,9 @@ static int sent_decoy(void)
 static void plain_opts(void)
 {
     g_opts.split_pos = 2; g_opts.split_sni = 0; g_opts.reverse = 1;
-    g_opts.fake_badsum = g_opts.fake_badseq = 0; g_opts.fake_ttl = 0; g_opts.fake_repeat = 1;
+    g_opts.fake_badsum = g_opts.fake_badseq = g_opts.fake_md5sig = 0;
+    g_opts.fake_ttl = 0; g_opts.fake_repeat = 1;
+    g_opts.split_multi = 0; g_opts.http_hostcase = 0; g_opts.fake_sni = NULL;
     g_opts.tls = 1; g_opts.http = 1;
 }
 
@@ -179,7 +210,7 @@ static void test_segments(void)
     PVOID data = NULL;
     UINT dlen = 0;
 
-    slen = build_segment(seg, sizeof seg, pkt, 40, 20, hello + 2, plen - 2, 2, 0, 0);
+    slen = build_segment(seg, sizeof seg, pkt, 40, 20, hello + 2, plen - 2, 2, 0, 0, 0);
     WinDivertHelperCalcChecksums(seg, slen, NULL, 0);
     check(slen == 40 + plen - 2 &&
           WinDivertHelperParsePacket(seg, slen, NULL, NULL, NULL, NULL, NULL, &tcp, NULL, &data, &dlen, NULL, NULL) &&
@@ -190,7 +221,7 @@ static void test_segments(void)
     WinDivertHelperCalcChecksums(copy, slen, NULL, 0);
     check(memcmp(copy, seg, slen) == 0, "rebuilt part has valid checksums");
 
-    slen = build_segment(seg, sizeof seg, pkt, 40, 20, hello, plen, 0, 5, 1);
+    slen = build_segment(seg, sizeof seg, pkt, 40, 20, hello, plen, 0, 5, 1, 0);
     tcp = (PWINDIVERT_TCPHDR)(seg + 20);
     check(seg[8] == 5 && bswap32(tcp->SeqNum) == (UINT32)(1000u - 10000u) &&
           bswap32(tcp->AckNum) == (UINT32)(2000u - 66000u),
@@ -518,6 +549,227 @@ static void test_decoy_ttl(void)
     g_opts = saved;
 }
 
+static int has_nonzero_bytes(const UINT8 *p, size_t n)
+{
+    size_t i;
+    for (i = 0; i < n; i++)
+        if (p[i] != 0) return 1;
+    return 0;
+}
+
+static void test_md5sig_and_fake_sni(void)
+{
+    static UINT8 hello[600], p4[700], p6[700], p_opt[750], seg[800], phttp[400];
+    static const char http_req[] = "GET / HTTP/1.1\r\nHost: blocked.example.org\r\n\r\n";
+    ghost_opts saved = g_opts;
+    WINDIVERT_ADDRESS out = net_addr(1);
+    UINT hl = (UINT)tls_build_hello(hello, sizeof hello, "blocked.example.org");
+    UINT l4 = make_tcp(p4, 1000, hello, hl, 0, 128);
+    UINT l6 = make_tcp6(p6, 1000, hello, hl);
+    UINT lhttp = make_tcp_port(phttp, 80, 5000, (const UINT8 *)http_req, sizeof http_req - 1, 0, 128);
+    UINT slen, md5_ok, opt_append_ok, opt_overflow_ok, ipv6_ok, sni_tls_ok, sni_http_ok;
+    PWINDIVERT_IPHDR ip;
+    PWINDIVERT_IPV6HDR ip6;
+    PWINDIVERT_TCPHDR tcp;
+    size_t sni_off = 0, sni_len = 0;
+
+    /* 1. --fake-md5sig on IPv4: decoy carries RFC 2385 TCP option 19 + valid checksum; real parts stay HdrLength=5 */
+    plain_opts();
+    g_opts.fake_md5sig = 1;
+    engine_reset(); g_nsent = 0;
+    engine_handle_tcp(p4, l4, &out, record);
+    md5_ok = g_nsent == 3 && g_sent[0].len == 40 + 20 + 517;
+    if (md5_ok) {
+        ip = (PWINDIVERT_IPHDR)g_sent[0].pkt;
+        tcp = (PWINDIVERT_TCPHDR)(g_sent[0].pkt + 20);
+        md5_ok = bswap16(ip->Length) == 577 && tcp->HdrLength == 10 &&
+                 tcp_checksum_valid(g_sent[0].pkt, g_sent[0].len) &&
+                 g_sent[0].pkt[40] == 19 && g_sent[0].pkt[41] == 18 &&
+                 has_nonzero_bytes(g_sent[0].pkt + 42, 16) &&
+                 g_sent[0].pkt[58] == 1 && g_sent[0].pkt[59] == 1 &&
+                 tls_find_sni(g_sent[0].pkt + 60, 517, &sni_off, &sni_len) &&
+                 ((PWINDIVERT_TCPHDR)(g_sent[1].pkt + 20))->HdrLength == 5 &&
+                 ((PWINDIVERT_TCPHDR)(g_sent[2].pkt + 20))->HdrLength == 5 &&
+                 sent_rebuilds(hello, hl, 1000, NULL);
+    }
+    check(md5_ok, "--fake-md5sig adds RFC 2385 TCP MD5 option to decoys only with valid checksum");
+
+    /* 2. Existing TCP options: 12 B appends to HdrLength=13; 24 B strips to HdrLength=10 (no 4-bit overflow) */
+    memset(p_opt, 0, sizeof p_opt);
+    memcpy(p_opt, p4, 40);
+    memset(p_opt + 40, 0x08, 12);              /* 12 bytes of existing TCP options */
+    memcpy(p_opt + 52, hello, hl);
+    ((PWINDIVERT_IPHDR)p_opt)->Length = bswap16((UINT16)(52 + hl));
+    ((PWINDIVERT_TCPHDR)(p_opt + 20))->HdrLength = 8;
+    slen = build_segment(seg, sizeof seg, p_opt, 52, 20, hello, hl, 0, 0, 0, 1);
+    opt_append_ok = slen == 72 + hl &&
+                    ((PWINDIVERT_TCPHDR)(seg + 20))->HdrLength == 13 &&
+                    seg[40] == 0x08 && seg[51] == 0x08 &&
+                    seg[52] == 19 && seg[53] == 18 && seg[70] == 1 && seg[71] == 1 &&
+                    memcmp(seg + 72, hello, hl) == 0;
+
+    memset(p_opt + 40, 0x08, 24);              /* 24 bytes existing options (24 + 20 > 40 max) */
+    memcpy(p_opt + 64, hello, hl);
+    ((PWINDIVERT_IPHDR)p_opt)->Length = bswap16((UINT16)(64 + hl));
+    ((PWINDIVERT_TCPHDR)(p_opt + 20))->HdrLength = 11;
+    slen = build_segment(seg, sizeof seg, p_opt, 64, 20, hello, hl, 0, 0, 0, 1);
+    opt_overflow_ok = slen == 60 + hl &&
+                      ((PWINDIVERT_TCPHDR)(seg + 20))->HdrLength == 10 &&
+                      seg[40] == 19 && seg[41] == 18 && seg[58] == 1 && seg[59] == 1 &&
+                      memcmp(seg + 60, hello, hl) == 0;
+    check(opt_append_ok && opt_overflow_ok,
+          "--fake-md5sig preserves short TCP options and guards 60-byte TCP header limit");
+
+    /* 3. IPv6 MD5 decoy updates IPv6 payload length and TCP header length */
+    slen = build_segment(seg, sizeof seg, p6, 60, 40, hello, hl, 0, 0, 0, 1);
+    ip6 = (PWINDIVERT_IPV6HDR)seg;
+    tcp = (PWINDIVERT_TCPHDR)(seg + 40);
+    ipv6_ok = slen == 80 + hl &&
+              bswap16(ip6->Length) == (UINT16)(40 + hl) &&
+              tcp->HdrLength == 10 &&
+              seg[60] == 19 && seg[61] == 18 && seg[78] == 1 && seg[79] == 1 &&
+              memcmp(seg + 80, hello, hl) == 0;
+    check(ipv6_ok, "--fake-md5sig builds valid IPv6 TCP MD5 decoy length and options");
+
+    /* 4. --fake-sni validation and custom decoy SNI / HTTP Host */
+    check(fake_sni_valid("www.cloudflare.com") && fake_sni_valid("a.b-c.org") &&
+          !fake_sni_valid("") && !fake_sni_valid("bad\r\nhost") &&
+          !fake_sni_valid("bad host") && !fake_sni_valid("-bad.com") &&
+          !fake_sni_valid("bad..com") && !fake_sni_valid("trailing."),
+          "--fake-sni validator accepts clean hostnames and rejects injection/invalid input");
+
+    plain_opts();
+    g_opts.fake_badsum = 1;
+    g_opts.fake_sni = "cdn.example.net";
+    engine_reset(); g_nsent = 0;
+    engine_handle_tcp(p4, l4, &out, record);
+    sni_tls_ok = g_nsent == 3 && g_sent[0].len == 40 + 517 &&
+                 tls_find_sni(g_sent[0].pkt + 40, 517, &sni_off, &sni_len) &&
+                 sni_len == 15 && memcmp(g_sent[0].pkt + 40 + sni_off, "cdn.example.net", 15) == 0;
+
+    g_nsent = 0;
+    engine_handle_tcp(phttp, lhttp, &out, record);
+    sni_http_ok = g_nsent == 3 &&
+                  contains(g_sent[0].pkt + 40, g_sent[0].len - 40, "Host: cdn.example.net\r\n");
+
+    g_opts.fake_sni = "bad\r\nheader";
+    engine_reset(); g_nsent = 0;
+    engine_handle_tcp(p4, l4, &out, record);
+    sni_tls_ok = sni_tls_ok && g_nsent == 3 && g_sent[0].len == 40 + 517 &&
+                 tls_find_sni(g_sent[0].pkt + 40, 517, &sni_off, &sni_len) &&
+                 sni_len == 10 && memcmp(g_sent[0].pkt + 40 + sni_off, "www.w3.org", 10) == 0;
+    check(sni_tls_ok && sni_http_ok,
+          "--fake-sni sets custom TLS/HTTP decoy host and falls back safely on invalid input");
+
+    (void)l6;
+    g_opts = saved;
+}
+
+static void test_split_multi(void)
+{
+    static UINT8 hello[600], late[1800], p[700], p1[1500], p2[500], rest[400], dummy[300];
+    ghost_opts saved = g_opts;
+    WINDIVERT_ADDRESS out = net_addr(1);
+    UINT hl = (UINT)tls_build_hello(hello, sizeof hello, "blocked.example.org");
+    UINT l = make_tcp(p, 1000, hello, hl, 0, 128), l1, l2, lr;
+    size_t sni_off = 0, sni_len = 0;
+    UINT32 sni_mid;
+    int rev_ok, ord_ok, late_ok;
+
+    tls_find_sni(hello, hl, &sni_off, &sni_len);
+    sni_mid = (UINT32)(sni_off + sni_len / 2);
+
+    /* Reverse order: [sni_mid..end), [2..sni_mid), [0..2) */
+    plain_opts();
+    g_opts.split_multi = 1;
+    g_opts.reverse = 1;
+    engine_reset(); g_nsent = 0;
+    engine_handle_tcp(p, l, &out, record);
+    rev_ok = g_nsent == 3 &&
+             bswap32(((PWINDIVERT_TCPHDR)(g_sent[0].pkt + 20))->SeqNum) == 1000u + sni_mid &&
+             bswap32(((PWINDIVERT_TCPHDR)(g_sent[1].pkt + 20))->SeqNum) == 1002u &&
+             bswap32(((PWINDIVERT_TCPHDR)(g_sent[2].pkt + 20))->SeqNum) == 1000u &&
+             g_sent[2].len == 42 &&
+             sent_rebuilds(hello, hl, 1000, "blocked.example.org");
+    check(rev_ok, "--split-multi cuts ClientHello into 3 reversed segments across SNI with 0 seq drift");
+
+    /* In-order: [0..2), [2..sni_mid), [sni_mid..end) */
+    g_opts.reverse = 0;
+    engine_reset(); g_nsent = 0;
+    engine_handle_tcp(p, l, &out, record);
+    ord_ok = g_nsent == 3 &&
+             bswap32(((PWINDIVERT_TCPHDR)(g_sent[0].pkt + 20))->SeqNum) == 1000u &&
+             bswap32(((PWINDIVERT_TCPHDR)(g_sent[1].pkt + 20))->SeqNum) == 1002u &&
+             bswap32(((PWINDIVERT_TCPHDR)(g_sent[2].pkt + 20))->SeqNum) == 1000u + sni_mid &&
+             sent_rebuilds(hello, hl, 1000, "blocked.example.org");
+    check(ord_ok, "--split-multi with --no-reverse emits 3 ordered segments with 0 seq drift");
+
+    /* Late-SNI 2-segment ClientHello: filter captures segment 2 and cuts SNI */
+    memset(dummy, 'A', sizeof dummy);
+    lr = make_tcp(rest, 3000, dummy, sizeof dummy, 0, 128);
+    make_late_hello(late, sizeof late, "late.example.org");
+    l1 = make_tcp(p1, 1000, late, 1400, 0, 128);
+    l2 = make_tcp(p2, 2400, late + 1400, 400, 0, 128);
+    g_opts.reverse = 1;
+    engine_reset(); g_nsent = 0;
+    late_ok = filter_takes(rest, lr, 1);
+    engine_handle_tcp(p1, l1, &out, record);
+    engine_handle_tcp(p2, l2, &out, record);
+    late_ok = late_ok && sent_rebuilds(late, sizeof late, 1000, "late.example.org");
+    check(late_ok, "--split-multi captures and splits late-segment SNI");
+
+    g_opts = saved;
+}
+
+static void test_http_hostcase(void)
+{
+    static const char raw_req[] =
+        "GET /index.html HTTP/1.1\r\nUser-Agent: test\r\nHost: example.org\r\n\r\nHost: body-untouched";
+    static const char exp_req[] =
+        "GET /index.html HTTP/1.1\r\nUser-Agent: test\r\nhOsT: example.org\r\n\r\nHost: body-untouched";
+    static const char no_host[] = "GET / HTTP/1.1\r\nAccept: */*\r\n\r\n";
+    UINT8 mut[256], phttp[400], phttp_copy[400], hello[600], ptls[700];
+    ghost_opts saved = g_opts;
+    WINDIVERT_ADDRESS out = net_addr(1);
+    UINT req_len = sizeof raw_req - 1;
+    UINT lhttp = make_tcp_port(phttp, 80, 2000, (const UINT8 *)raw_req, req_len, 0, 128);
+    UINT hl = (UINT)tls_build_hello(hello, sizeof hello, "example.org");
+    UINT ltls = make_tcp(ptls, 1000, hello, hl, 0, 128);
+    int unit_ok, unsplit_ok, split_ok, tls_ok;
+
+    memcpy(mut, raw_req, req_len);
+    unit_ok = http_mutate_hostcase(mut, req_len) == 1 &&
+              memcmp(mut, exp_req, req_len) == 0;
+    memcpy(mut, no_host, sizeof no_host - 1);
+    unit_ok = unit_ok && http_mutate_hostcase(mut, sizeof no_host - 1) == 0;
+    check(unit_ok, "http_mutate_hostcase mutates header Host: -> hOsT: and leaves body intact");
+
+    memcpy(phttp_copy, phttp, lhttp);
+    plain_opts();
+    g_opts.http_hostcase = 1;
+    g_opts.split_pos = 0;                      /* unsplit: must still mutate & recompute checksum */
+    engine_reset(); g_nsent = 0;
+    engine_handle_tcp(phttp, lhttp, &out, record);
+    unsplit_ok = g_nsent == 1 && g_sent[0].len == lhttp &&
+                 tcp_checksum_valid(g_sent[0].pkt, g_sent[0].len) &&
+                 memcmp(g_sent[0].pkt + 40, exp_req, req_len) == 0 &&
+                 memcmp(phttp, phttp_copy, lhttp) == 0;
+    check(unsplit_ok, "--http-hostcase works without splitting, keeps valid checksum and input immutable");
+
+    g_opts.split_pos = 2;                      /* split + hostcase */
+    engine_reset(); g_nsent = 0;
+    engine_handle_tcp(phttp, lhttp, &out, record);
+    split_ok = g_nsent == 2 && sent_rebuilds((const UINT8 *)exp_req, req_len, 2000, NULL);
+
+    g_opts.split_pos = 0;                      /* port 443 TLS untouched by --http-hostcase */
+    engine_reset(); g_nsent = 0;
+    engine_handle_tcp(ptls, ltls, &out, record);
+    tls_ok = g_nsent == 1 && sent_same(0, ptls, ltls);
+    check(split_ok && tls_ok, "--http-hostcase combines cleanly with splitting and never touches TLS");
+
+    g_opts = saved;
+}
+
 static void test_hostlist(void)
 {
     static const char req[] = "GET /index.html HTTP/1.1\r\nUser-Agent: test\r\nhOsT:  Example.ORG:80 \r\n\r\n";
@@ -652,6 +904,135 @@ static void test_dns_edns_and_cache(void)
           "DNS cache clear removes entries");
 }
 
+static UINT make_https_reply(UINT8 *r, const UINT8 *q, UINT qlen, UINT32 ttl)
+{
+    UINT i = qlen;
+    memcpy(r, q, qlen);
+    r[2] = 0x81; r[3] = 0x80;
+    r[6] = 0; r[7] = 1;
+    r[10] = 0; r[11] = 0;
+    r[i++] = 0xC0; r[i++] = 0x0C;
+    r[i++] = 0; r[i++] = 65;                   /* TYPE = HTTPS (65 / ECH) */
+    r[i++] = 0; r[i++] = 1;                    /* CLASS = IN */
+    r[i++] = (UINT8)(ttl >> 24); r[i++] = (UINT8)(ttl >> 16);
+    r[i++] = (UINT8)(ttl >> 8);  r[i++] = (UINT8)ttl;
+    r[i++] = 0; r[i++] = 3;                    /* minimal SvcPriority=1 + root target */
+    r[i++] = 0; r[i++] = 1; r[i++] = 0;
+    return i;
+}
+
+static void test_dns_v2_offline(void)
+{
+    static const char *const all_profiles[] = {
+        "cloudflare", "cloudflare-sec", "cloudflare-family",
+        "google",
+        "quad9", "quad9-ecs", "quad9-unfiltered",
+        "adblock", "adguard", "adguard-unfiltered", "adguard-family",
+        "opendns", "opendns-family",
+        "dnssb", "gcore", "standard",
+        "controld-unfiltered", "controld-malware", "controld-adblock", "controld-family",
+        "cleanbrowsing-sec", "cleanbrowsing-family",
+        "wikimedia", "nextdns",
+    };
+    ghost_opts saved = g_opts;
+    char host[256], path[256];
+    UINT16 port = 0;
+    UINT8 ip[4], q[300], q6[300], q65[300], qother[300], rep[512], out[512];
+    size_t i, rlen, olen = 0;
+    UINT ql, q6l, q65l, qol, all_ok = 1;
+    int url_ok, ip_ok, boot_ok, custom_ok, ech_ok;
+
+    for (i = 0; i < sizeof all_profiles / sizeof all_profiles[0]; i++)
+        if (!dns_profile_valid(all_profiles[i]))
+            all_ok = 0;
+    check(all_ok && !dns_profile_valid("unknown-provider") && !dns_profile_valid("mullvad"),
+          "all 23 built-in DoH profiles (+ adguard alias) validated");
+
+    url_ok = dns_parse_custom_url("https://dns.nextdns.io/a1b2c3", host, sizeof host, &port, path, sizeof path) &&
+             strcmp(host, "dns.nextdns.io") == 0 && port == 443 && strcmp(path, "/a1b2c3") == 0 &&
+             dns_parse_custom_url("https://1.1.1.1", host, sizeof host, &port, path, sizeof path) &&
+             strcmp(host, "1.1.1.1") == 0 && port == 443 && strcmp(path, "/dns-query") == 0 &&
+             dns_parse_custom_url("https://doh.example.com:8443/custom/path", host, sizeof host, &port, path, sizeof path) &&
+             strcmp(host, "doh.example.com") == 0 && port == 8443 && strcmp(path, "/custom/path") == 0 &&
+             !dns_parse_custom_url("http://1.1.1.1/dns-query", host, sizeof host, &port, path, sizeof path) &&
+             !dns_parse_custom_url("https://user@1.1.1.1/dns-query", host, sizeof host, &port, path, sizeof path) &&
+             !dns_parse_custom_url("https://1.1.1.1:0/dns-query", host, sizeof host, &port, path, sizeof path) &&
+             !dns_parse_custom_url("https://1.1.1.1:70000/dns-query", host, sizeof host, &port, path, sizeof path) &&
+             !dns_parse_custom_url("https://bad host/dns-query", host, sizeof host, &port, path, sizeof path) &&
+             !dns_parse_custom_url("https:///dns-query", host, sizeof host, &port, path, sizeof path) &&
+             !dns_parse_custom_url("", host, sizeof host, &port, path, sizeof path);
+    check(url_ok, "custom DoH URL parser validates HTTPS host/port/path and rejects unsafe URLs");
+
+    ip_ok = dns_parse_ipv4("76.76.2.0", ip) && ip[0] == 76 && ip[1] == 76 && ip[2] == 2 && ip[3] == 0 &&
+            dns_parse_ipv4("185.228.168.168", ip) && ip[0] == 185 && ip[1] == 228 && ip[2] == 168 && ip[3] == 168 &&
+            !dns_parse_ipv4("0.0.0.0", ip) && !dns_parse_ipv4("255.255.255.255", ip) &&
+            !dns_parse_ipv4("256.1.1.1", ip) && !dns_parse_ipv4("1.2.3", ip) &&
+            !dns_parse_ipv4("1.2.3.4.5", ip) && !dns_parse_ipv4("01.2.3.4", ip) &&
+            !dns_parse_ipv4("1.2.3.4 x", ip) && !dns_parse_ipv4("", ip);
+    check(ip_ok, "IPv4 bootstrap validator accepts dotted quads and rejects malformed/zero/broadcast IPs");
+
+    /* Loop-free bootstrap reply for built-in hostname profile (controld-adblock -> 76.76.2.2) */
+    g_opts.dns_url = NULL;
+    g_opts.dns_bootstrap = NULL;
+    g_opts.dns_profile = "controld-adblock";
+    boot_ok = dns_init() && strcmp(dns_active_profile(), "controld-adblock") == 0 &&
+              dns_is_bootstrap_host("freedns.controld.com") &&
+              !dns_is_bootstrap_host("example.com");
+    ql = make_query_edns(q, "FreeDNS.ControlD.COM", 1, 1232);
+    q[0] = 0xBE; q[1] = 0xEF;
+    rlen = dns_bootstrap_reply(q, ql, out, sizeof out);
+    boot_ok = boot_ok && rlen >= 32 &&
+              out[0] == 0xBE && out[1] == 0xEF &&
+              (out[2] & 0x80) == 0x80 && (out[3] & 0x0F) == 0 &&
+              out[6] == 0 && out[7] == 1 && out[10] == 0 && out[11] == 0 &&
+              out[rlen - 4] == 76 && out[rlen - 3] == 76 && out[rlen - 2] == 2 && out[rlen - 1] == 2 &&
+              dns_answer_min_ttl(out, rlen) == 300;
+    q6l = make_query_edns(q6, "freedns.controld.com", 28, 1232);
+    rlen = dns_bootstrap_reply(q6, q6l, out, sizeof out);
+    boot_ok = boot_ok && rlen >= 17 && (out[2] & 0x80) == 0x80 && (out[3] & 0x0F) == 0 &&
+              out[6] == 0 && out[7] == 0;
+    q65l = make_query_edns(q65, "freedns.controld.com", 65, 1232);
+    rlen = dns_bootstrap_reply(q65, q65l, out, sizeof out);
+    boot_ok = boot_ok && rlen >= 17 && (out[2] & 0x80) == 0x80 && (out[3] & 0x0F) == 0 &&
+              out[6] == 0 && out[7] == 0;
+    qol = make_query(qother, "example.com");
+    boot_ok = boot_ok && dns_bootstrap_reply(qother, qol, out, sizeof out) == 0;
+    dns_shutdown();
+    check(boot_ok, "hostname DoH profile answers its own A/AAAA/HTTPS bootstrap in memory without looping");
+
+    /* Custom --dns-url with and without --dns-bootstrap */
+    g_opts.dns_profile = "cloudflare";
+    g_opts.dns_url = "https://dns.nextdns.io/abc123";
+    g_opts.dns_bootstrap = "45.90.28.0";
+    custom_ok = dns_init() && strcmp(dns_active_profile(), "custom") == 0 &&
+                dns_is_bootstrap_host("dns.nextdns.io") &&
+                !dns_is_bootstrap_host("freedns.controld.com");
+    ql = make_query(q, "dns.nextdns.io");
+    rlen = dns_bootstrap_reply(q, ql, out, sizeof out);
+    custom_ok = custom_ok && rlen >= 32 &&
+                out[rlen - 4] == 45 && out[rlen - 3] == 90 && out[rlen - 2] == 28 && out[rlen - 1] == 0;
+    dns_shutdown();
+
+    g_opts.dns_bootstrap = NULL;
+    custom_ok = custom_ok && dns_init() && dns_is_bootstrap_host("dns.nextdns.io") &&
+                dns_bootstrap_reply(q, ql, out, sizeof out) == 0;
+    dns_shutdown();
+    check(custom_ok, "custom --dns-url supports pinned --dns-bootstrap and loop-free passthrough without one");
+
+    /* HTTPS (type 65 / ECH) DNS cache storage & type isolation */
+    dns_cache_clear();
+    q65l = make_query_edns(q65, "cloudflare.com", 65, 0);
+    ql = make_query_edns(q, "cloudflare.com", 1, 0);
+    rlen = make_https_reply(rep, q65, q65l, 45);
+    dns_cache_store(q65, q65l, rep, rlen);
+    ech_ok = dns_cache_lookup(q65, q65l, out, sizeof out, &olen) && olen == rlen &&
+             !dns_cache_lookup(q, ql, out, sizeof out, &olen);
+    dns_cache_clear();
+    check(ech_ok, "DNS cache stores HTTPS (type 65 / ECH) records isolated from A queries");
+
+    g_opts = saved;
+}
+
 static void test_dns_offline(void)
 {
     UINT8 q[300], pkt[400], reply[600];
@@ -703,14 +1084,28 @@ static void test_dns_default(void)
 
 static void test_dns_online(void)
 {
-    UINT8 q[300], a[4096];
-    size_t alen = 0;
+    static const char *const profiles[] = {
+        "standard", "adblock", "google", "quad9", "quad9-ecs", "quad9-unfiltered",
+        "cloudflare-sec", "cloudflare-family",
+        "adguard-unfiltered", "adguard-family",
+        "opendns", "opendns-family",
+        "dnssb", "gcore",
+        "controld-unfiltered", "controld-malware", "controld-adblock", "controld-family",
+        "cleanbrowsing-sec", "cleanbrowsing-family",
+        "wikimedia", "nextdns",
+    };
+    UINT8 q[300], q65[300], a[4096];
+    size_t alen = 0, i;
     UINT qlen = make_query(q, "tr.rbxcdn.com");
-    const char *saved_profile = g_opts.dns_profile;
+    UINT q65len = make_query_edns(q65, "cloudflare.com", 65, 1232);
+    ghost_opts saved = g_opts;
     DWORD t0;
 
     q[0] = q[1] = 0;
+    q65[0] = q65[1] = 0;
     g_opts.dns_profile = NULL;                 /* the default profile, Cloudflare */
+    g_opts.dns_url = NULL;
+    g_opts.dns_bootstrap = NULL;
     check(dns_init(), "WinHTTP ready");
     t0 = GetTickCount();
     check(doh_query(q, qlen, a, sizeof a, &alen) && (a[3] & 0x0F) == 0 && (a[6] | a[7]) != 0,
@@ -719,41 +1114,33 @@ static void test_dns_online(void)
     t0 = GetTickCount();
     check(doh_query(q, qlen, a, sizeof a, &alen), "second query reuses the connection");
     printf("      second answer in %lu ms\n", GetTickCount() - t0);
+    check(doh_query(q65, q65len, a, sizeof a, &alen) && (a[3] & 0x0F) == 0 && (a[6] | a[7]) != 0,
+          "DNS-over-HTTPS answers HTTPS (type 65 / ECH) lookup");
     dns_reset_connections();
     check(doh_query(q, qlen, a, sizeof a, &alen) && (a[3] & 0x0F) == 0,
           "DNS-over-HTTPS keeps answering after connection reset");
     dns_shutdown();
 
-    g_opts.dns_profile = "standard";
+    for (i = 0; i < sizeof profiles / sizeof profiles[0]; i++) {
+        char label[96];
+        int ok;
+        g_opts.dns_profile = profiles[i];
+        t0 = GetTickCount();
+        ok = dns_init() && doh_query(q, qlen, a, sizeof a, &alen) && (a[3] & 0x0F) == 0;
+        snprintf(label, sizeof label, "DoH profile '%s' answers live lookup (%lu ms)",
+                 profiles[i], GetTickCount() - t0);
+        check(ok, label);
+        dns_shutdown();
+    }
+
+    g_opts.dns_profile = "cloudflare";
+    g_opts.dns_url = "https://1.1.1.1/dns-query";
+    g_opts.dns_bootstrap = NULL;
     check(dns_init() && doh_query(q, qlen, a, sizeof a, &alen) && (a[3] & 0x0F) == 0,
-          "standard DNS profile (Cloudflare, Google, Quad9) answers a lookup");
+          "custom --dns-url answers live DoH lookup");
     dns_shutdown();
 
-    g_opts.dns_profile = "adblock";
-    check(dns_init() && doh_query(q, qlen, a, sizeof a, &alen) && (a[3] & 0x0F) == 0,
-          "adblock DNS profile (AdGuard) answers a lookup");
-    dns_shutdown();
-
-    g_opts.dns_profile = "quad9";
-    check(dns_init() && doh_query(q, qlen, a, sizeof a, &alen) && (a[3] & 0x0F) == 0,
-          "Quad9 DNS profile answers a lookup");
-    dns_shutdown();
-
-    g_opts.dns_profile = "cloudflare-sec";
-    check(dns_init() && doh_query(q, qlen, a, sizeof a, &alen) && (a[3] & 0x0F) == 0,
-          "Cloudflare security DNS profile answers a lookup");
-    dns_shutdown();
-
-    g_opts.dns_profile = "adguard-unfiltered";
-    check(dns_init() && doh_query(q, qlen, a, sizeof a, &alen) && (a[3] & 0x0F) == 0,
-          "AdGuard unfiltered DNS profile answers a lookup");
-    dns_shutdown();
-
-    g_opts.dns_profile = "dnssb";
-    check(dns_init() && doh_query(q, qlen, a, sizeof a, &alen) && (a[3] & 0x0F) == 0,
-          "DNS.SB privacy DNS profile answers a lookup");
-    dns_shutdown();
-    g_opts.dns_profile = saved_profile;
+    g_opts = saved;
 }
 
 /* ---- burst: 40 lookups at once through the engine's DNS pool ---- */
@@ -842,9 +1229,13 @@ int selftest_run(int with_network)
     test_late_name();
     test_lso_and_ids();
     test_decoy_ttl();
+    test_md5sig_and_fake_sni();
+    test_split_multi();
+    test_http_hostcase();
     test_hostlist();
     test_dns_offline();
     test_dns_edns_and_cache();
+    test_dns_v2_offline();
     test_dns_default();
     if (with_network) { test_dns_online(); test_dns_burst(); }
     printf(g_failed ? "SELFTEST FAILED (%d)\n" : "SELFTEST OK\n", g_failed);

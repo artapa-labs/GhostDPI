@@ -1,0 +1,469 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { GhostCard, PrimaryButton, SecondaryButton, StatusPill, InputWell, Divider } from "../components.slint";
+import { IconPhone } from "../icons.slint";
+
+export component OverviewView inherits Rectangle {
+    in property <bool> is-tr: true;
+    in property <bool> is-admin: true;
+    in property <bool> service-installed: false;
+    in property <bool> service-running: false;
+    in property <bool> manual-running: false;
+    in property <bool> files-verified: true;
+    in property <bool> busy: false;
+    in property <string> active-strategy-label: "";
+    in property <string> active-dns-label: "";
+    in property <string> quic-label: "";
+    in property <string> engine-ram-label: "";
+    in property <string> status-banner: "";
+    in-out property <string> quick-site-input: "";
+
+    callback open-wizard();
+    callback quick-install();
+    callback toggle-service();
+    callback elevate-now();
+    callback run-quick-site-test(string);
+    callback open-dns-center();
+    callback open-mobile-guide();
+
+    background: transparent;
+
+    ScrollView {
+        width: 100%;
+        height: 100%;
+
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+
+            // Read-only elevation banner when opened without admin rights
+            if !root.is-admin : GhostCard {
+                card-border: Theme.warning-ring;
+                card-bg: Theme.warning-bg;
+
+                HorizontalLayout {
+                    padding: 14px;
+                    spacing: 12px;
+                    alignment: space-between;
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        Text {
+                            text: is-tr ? "Salt okunur moddasın." : "Running in view-only mode.";
+                            color: Theme.warning;
+                            font-family: Theme.font-ui;
+                            font-size: 13px;
+                            font-weight: 600;
+                        }
+                        Text {
+                            text: is-tr ? "Kurulum, başlat/durdur veya DNS değişimi için yönetici izni gerekir."
+                                        : "Administrator permission is required to install, toggle, or change DNS.";
+                            color: Theme.text-secondary;
+                            font-family: Theme.font-ui;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        SecondaryButton {
+                            label: is-tr ? "Yönetici Olarak Aç" : "Relaunch As Admin";
+                            compact: true;
+                            clicked => { root.elevate-now(); }
+                        }
+                    }
+                }
+            }
+
+            // Main Protection Status Card (single focal point with restrained emerald radial glow)
+            GhostCard {
+                accented: service-running || manual-running;
+
+                if service-running || manual-running : Rectangle {
+                    x: -80px;
+                    y: -120px;
+                    width: 420px;
+                    height: 300px;
+                    background: Theme.top-glow;
+                }
+
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 18px;
+
+                    HorizontalLayout {
+                        spacing: 16px;
+                        alignment: start;
+
+                        // Brand shield mark in obsidian well (uniform 1px border + diagonal sheen)
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 58px;
+                                height: 58px;
+                                border-radius: 16px;
+                                background: Theme.border-soft;
+
+                                Rectangle {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: 58px;
+                                    height: 58px;
+                                    border-radius: 16px;
+                                    background: Theme.accent-edge-gradient;
+                                    opacity: (service-running || manual-running) ? 1.0 : 0.0;
+                                    animate opacity { duration: 180ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                                }
+
+                                Rectangle {
+                                    x: 1px;
+                                    y: 1px;
+                                    width: 56px;
+                                    height: 56px;
+                                    border-radius: 15px;
+                                    background: Theme.stage-base;
+
+                                    Image {
+                                        width: 42px;
+                                        height: 42px;
+                                        x: 7px;
+                                        y: 7px;
+                                        source: @image-url("../../../../assets/logo-256.png");
+                                        image-fit: contain;
+                                    }
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 6px;
+                            alignment: center;
+
+                            HorizontalLayout {
+                                spacing: 10px;
+                                alignment: start;
+
+                                Text {
+                                    text: service-running
+                                        ? (is-tr ? "Bağlantın korunuyor." : "Your connection is protected.")
+                                        : manual-running
+                                            ? (is-tr ? "Geçici koruma açık." : "Temporary protection is active.")
+                                            : service-installed
+                                                ? (is-tr ? "Koruma durduruldu." : "Protection is paused.")
+                                                : (is-tr ? "GhostDPI henüz kurulmadı." : "GhostDPI is not set up yet.");
+                                    color: Theme.text-primary;
+                                    font-family: Theme.font-ui;
+                                    font-size: 20px;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                }
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    StatusPill {
+                                        label: service-running
+                                            ? (is-tr ? "Hizmet Aktif" : "Service Active")
+                                            : manual-running
+                                                ? (is-tr ? "Geçici Mod" : "Manual Mode")
+                                                : service-installed
+                                                    ? (is-tr ? "Durduruldu" : "Stopped")
+                                                    : (is-tr ? "Kurulmadı" : "Not Installed");
+                                        tone: (service-running || manual-running) ? 0 : service-installed ? 2 : 1;
+                                    }
+                                }
+                            }
+
+                            Text {
+                                text: service-running
+                                    ? (is-tr
+                                        ? "GhostDPI arka planda çalışır; engelli siteleri VPN olmadan ve hızını düşürmeden açar. Bu pencereyi kapatabilirsin."
+                                        : "GhostDPI runs in the background, opening blocked sites with no VPN and no slowdown. You can close this window.")
+                                    : service-installed
+                                        ? (is-tr
+                                            ? "Hizmet kurulu fakat şu an kapalı. Devam etmek için 'Başlat' veya bağlantını yeniden ölçmek için 'Kur / Onar' seç."
+                                            : "The service is installed but paused. Click 'Start' to resume or 'Install / Repair' to re-measure.")
+                                        : (is-tr
+                                            ? "Tek tıkla bağlantını sessizce ölçer, en hızlı şifreli DNS'i ve doğru yöntemi senin yerine kurar. Teknik bilgi gerekmez."
+                                            : "Measures your network quietly in one click and sets up the fastest encrypted DNS and bypass method automatically.");
+                                color: Theme.text-secondary;
+                                font-family: Theme.font-ui;
+                                font-size: 13px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    // Primary & Secondary actions
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+
+                        PrimaryButton {
+                            label: service-installed
+                                ? (is-tr ? "Kur / Onar (Otomatik)" : "Install / Repair (Auto)")
+                                : (is-tr ? "Kolay Kurulumu Başlat" : "Start Guided Setup");
+                            enabled: !root.busy;
+                            clicked => { root.open-wizard(); }
+                        }
+
+                        if service-installed : VerticalLayout {
+                            alignment: center;
+                            SecondaryButton {
+                                label: service-running
+                                    ? (is-tr ? "Korumayı Durdur" : "Stop Protection")
+                                    : (is-tr ? "Korumayı Başlat" : "Start Protection");
+                                enabled: !root.busy;
+                                clicked => { root.toggle-service(); }
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            SecondaryButton {
+                                label: is-tr ? "DNS Değiştir" : "Switch DNS";
+                                enabled: !root.busy;
+                                clicked => { root.open-dns-center(); }
+                            }
+                        }
+                    }
+
+                    if root.status-banner != "" : Rectangle {
+                        height: 34px;
+                        border-radius: Theme.r-field;
+                        background: Theme.border-soft;
+
+                        HorizontalLayout {
+                            padding: 1px;
+                            Rectangle {
+                                border-radius: Theme.r-field - 1px;
+                                background: Theme.well;
+                                HorizontalLayout {
+                                    padding-left: 11px;
+                                    padding-right: 11px;
+                                    Text {
+                                        text: root.status-banner;
+                                        color: Theme.positive;
+                                        font-family: Theme.font-ui;
+                                        font-size: 12px;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Divider {}
+
+                    // Live summary strip (flat key-value layout, zero nested cards)
+                    HorizontalLayout {
+                        spacing: 24px;
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 3px;
+                            Text {
+                                text: is-tr ? "Aktif Yöntem" : "Active Strategy";
+                                color: Theme.text-muted;
+                                font-family: Theme.font-ui;
+                                font-size: 11.5px;
+                                font-weight: 500;
+                            }
+                            Text {
+                                text: root.active-strategy-label;
+                                color: Theme.text-primary;
+                                font-family: Theme.font-ui;
+                                font-size: 12.5px;
+                                font-weight: 600;
+                                wrap: word-wrap;
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 3px;
+                            Text {
+                                text: is-tr ? "Şifreli DNS (DoH)" : "Encrypted DNS (DoH)";
+                                color: Theme.text-muted;
+                                font-family: Theme.font-ui;
+                                font-size: 11.5px;
+                                font-weight: 500;
+                            }
+                            Text {
+                                text: root.active-dns-label;
+                                color: Theme.text-primary;
+                                font-family: Theme.font-ui;
+                                font-size: 12.5px;
+                                font-weight: 600;
+                                wrap: word-wrap;
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 3px;
+                            Text {
+                                text: is-tr ? "Arka Plan Motoru" : "Background Engine";
+                                color: Theme.text-muted;
+                                font-family: Theme.font-ui;
+                                font-size: 11.5px;
+                                font-weight: 500;
+                            }
+                            Text {
+                                text: root.engine-ram-label;
+                                color: Theme.text-primary;
+                                font-family: Theme.font-mono;
+                                font-size: 12px;
+                                font-weight: 500;
+                                wrap: word-wrap;
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 3px;
+                            Text {
+                                text: is-tr ? "QUIC ve Bütünlük" : "QUIC & Integrity";
+                                color: Theme.text-muted;
+                                font-family: Theme.font-ui;
+                                font-size: 11.5px;
+                                font-weight: 500;
+                            }
+                            Text {
+                                text: root.quic-label + (root.files-verified
+                                    ? " · SHA-256 OK"
+                                    : (root.service-installed
+                                        ? (is-tr ? " · v2.0 Hazır" : " · v2.0 Ready")
+                                        : ""));
+                                color: root.files-verified ? Theme.positive : Theme.warning;
+                                font-family: Theme.font-mono;
+                                font-size: 12px;
+                                font-weight: 500;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Quick Site Test Bar
+            GhostCard {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+
+                    VerticalLayout {
+                        spacing: 3px;
+                        Text {
+                            text: is-tr ? "Bir site açılmıyor mu? Hemen kontrol et." : "Site not opening? Check it now.";
+                            color: Theme.text-primary;
+                            font-family: Theme.font-ui;
+                            font-size: 14.5px;
+                            font-weight: 600;
+                        }
+                        Text {
+                            text: is-tr
+                                ? "Adresi yaz; DNS engeli, DPI engeli veya hosts dosyası sabitlemesi olup olmadığını saniyeler içinde söyler."
+                                : "Type a domain to see if it faces a DNS block, DPI block, IP block, or hosts-file pin.";
+                            color: Theme.text-secondary;
+                            font-family: Theme.font-ui;
+                            font-size: 12.5px;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 10px;
+
+                        InputWell {
+                            horizontal-stretch: 1;
+                            text <=> root.quick-site-input;
+                            mono: true;
+                            placeholder: is-tr ? "ör. example.org veya https://site.com" : "e.g. example.org or https://site.com";
+                            accepted => { root.run-quick-site-test(root.quick-site-input); }
+                        }
+
+                        SecondaryButton {
+                            label: is-tr ? "Siteyi Test Et" : "Test Site";
+                            enabled: !root.busy && root.quick-site-input != "";
+                            clicked => { root.run-quick-site-test(root.quick-site-input); }
+                        }
+                    }
+                }
+            }
+
+            // Mobile Companion Card (iOS verified & Android roadmap)
+            GhostCard {
+                HorizontalLayout {
+                    padding: 18px;
+                    spacing: 14px;
+                    alignment: space-between;
+
+                    HorizontalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 12px;
+                        alignment: start;
+
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 38px;
+                                height: 38px;
+                                border-radius: 10px;
+                                background: Theme.border-soft;
+
+                                Rectangle {
+                                    x: 1px;
+                                    y: 1px;
+                                    width: 36px;
+                                    height: 36px;
+                                    border-radius: 9px;
+                                    background: Theme.well;
+                                    IconPhone {
+                                        x: 9px;
+                                        y: 9px;
+                                        stroke-color: Theme.accent-1;
+                                    }
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 3px;
+                            Text {
+                                text: is-tr ? "iPhone ve Android için GhostDPI" : "GhostDPI for iPhone and Android";
+                                color: Theme.text-primary;
+                                font-family: Theme.font-ui;
+                                font-size: 14px;
+                                font-weight: 600;
+                            }
+                            Text {
+                                text: is-tr
+                                    ? "iPhone için ücretsiz ve VPN sunucusuz yerel DPI profili hazır; Android uygulaması yakında yayınlanacak."
+                                    : "Free zero-VPN local DPI profile for iPhone is ready; native Android app is coming soon.";
+                                color: Theme.text-secondary;
+                                font-family: Theme.font-ui;
+                                font-size: 12.5px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        SecondaryButton {
+                            label: is-tr ? "Mobil Rehberi Aç" : "Open Mobile Guide";
+                            compact: true;
+                            clicked => { root.open-mobile-guide(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

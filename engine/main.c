@@ -15,14 +15,20 @@ ghost_opts g_opts = {
     0,      /* split_sni */
     1,      /* reverse */
     0, 0,   /* fake_badsum, fake_badseq */
+    0,      /* fake_md5sig */
     0,      /* fake_ttl */
     1,      /* fake_repeat */
+    0,      /* split_multi */
+    0,      /* http_hostcase */
     1,      /* tls */
     1,      /* http */
     1,      /* block_quic */
     1,      /* dns */
     0,      /* verbose */
+    NULL,   /* fake_sni */
     "cloudflare", /* dns_profile */
+    NULL,   /* dns_url */
+    NULL,   /* dns_bootstrap */
     NULL,   /* exclude_file */
     NULL,   /* include_file */
     NULL,   /* log_file */
@@ -96,18 +102,23 @@ static void usage(void)
         "\n"
         "  --split N             split the first data packet after N bytes (default 2; 0 = off)\n"
         "  --split-sni           split inside the TLS server name, in whichever segment holds it\n"
-        "  --no-reverse          send the parts in order (default: second part first)\n"
+        "  --split-multi         split into 3 segments (at --split and inside SNI, 0 seq drift)\n"
+        "  --no-reverse          send the parts in order (default: reversed)\n"
         "  --fake-badsum         send a decoy request with a broken checksum\n"
         "  --fake-badseq         send a decoy request with an old sequence number\n"
+        "  --fake-md5sig         send a decoy request with an unnegotiated TCP MD5 option\n"
+        "  --fake-sni HOST       custom decoy SNI / HTTP Host (default: www.w3.org)\n"
         "  --fake-ttl N          TTL of the decoys (alone: a decoy that expires on the way);\n"
         "                        always kept below the server's distance, read from its SYN-ACK\n"
         "  --fake-repeat N       send each decoy N times (default 1)\n"
+        "  --http-hostcase       mutate plain HTTP Host: header to hOsT: in place\n"
         "  --no-tls              leave HTTPS (TLS) connections alone\n"
         "  --no-http             leave plain HTTP alone\n"
         "  --no-quic-block       let QUIC through\n"
         "  --no-dns              leave DNS alone (default: answer it over DNS-over-HTTPS)\n"
-        "  --dns-profile NAME    DoH profile: cloudflare (default), cloudflare-sec, google, quad9,\n"
-        "                        dnssb, adblock, adguard-unfiltered, standard\n"
+        "  --dns-profile NAME    DoH profile (23 built-in; default: cloudflare)\n"
+        "  --dns-url URL         custom HTTPS DoH endpoint (overrides --dns-profile)\n"
+        "  --dns-bootstrap IP    IPv4 bootstrap address for a hostname-based DoH endpoint\n"
         "  --exclude-file PATH   skip DPI desync for domains listed in PATH\n"
         "  --include-file PATH   apply DPI desync only to domains listed in PATH\n"
         "  --log-file PATH       write lifecycle and error events to PATH (max 32 KB)\n"
@@ -126,6 +137,19 @@ static int parse_int(const char *s, int lo, int hi, int *out)
     return 1;
 }
 
+static int dns_url_valid(const char *url)
+{
+    char host[256], path[256];
+    UINT16 port = 0;
+    return dns_parse_custom_url(url, host, sizeof host, &port, path, sizeof path);
+}
+
+static int dns_ipv4_valid(const char *s)
+{
+    UINT8 ip[4];
+    return dns_parse_ipv4(s, ip);
+}
+
 /* Returns 1 on success (sets *selftest for self-test modes), -1 on a bad argument. */
 static int parse_args(int argc, char **argv, int *selftest)
 {
@@ -135,16 +159,22 @@ static int parse_args(int argc, char **argv, int *selftest)
         const char *next = i + 1 < argc ? argv[i + 1] : "";
         if      (!strcmp(a, "--split") && parse_int(next, 0, 1400, &g_opts.split_pos)) i++;
         else if (!strcmp(a, "--split-sni"))     g_opts.split_sni = 1;
+        else if (!strcmp(a, "--split-multi"))   g_opts.split_multi = 1;
         else if (!strcmp(a, "--no-reverse"))    g_opts.reverse = 0;
         else if (!strcmp(a, "--fake-badsum"))   g_opts.fake_badsum = 1;
         else if (!strcmp(a, "--fake-badseq"))   g_opts.fake_badseq = 1;
+        else if (!strcmp(a, "--fake-md5sig"))   g_opts.fake_md5sig = 1;
+        else if (!strcmp(a, "--fake-sni") && next[0] && fake_sni_valid(next)) { g_opts.fake_sni = next; i++; }
         else if (!strcmp(a, "--fake-ttl") && parse_int(next, 1, 64, &g_opts.fake_ttl)) i++;
         else if (!strcmp(a, "--fake-repeat") && parse_int(next, 1, 5, &g_opts.fake_repeat)) i++;
+        else if (!strcmp(a, "--http-hostcase")) g_opts.http_hostcase = 1;
         else if (!strcmp(a, "--no-tls"))        g_opts.tls = 0;
         else if (!strcmp(a, "--no-http"))       g_opts.http = 0;
         else if (!strcmp(a, "--no-quic-block")) g_opts.block_quic = 0;
         else if (!strcmp(a, "--no-dns"))        g_opts.dns = 0;
         else if (!strcmp(a, "--dns-profile") && next[0] && dns_profile_valid(next)) { g_opts.dns_profile = next; i++; }
+        else if (!strcmp(a, "--dns-url") && next[0] && dns_url_valid(next)) { g_opts.dns_url = next; i++; }
+        else if (!strcmp(a, "--dns-bootstrap") && next[0] && dns_ipv4_valid(next)) { g_opts.dns_bootstrap = next; i++; }
         else if (!strcmp(a, "--exclude-file") && next[0]) { g_opts.exclude_file = next; i++; }
         else if (!strcmp(a, "--include-file") && next[0]) { g_opts.include_file = next; i++; }
         else if (!strcmp(a, "--log-file") && next[0])     { g_opts.log_file = next; i++; }

@@ -1,0 +1,38 @@
+[package]
+name = "ghostdpi-ui"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+repository.workspace = true
+license = "GPL-3.0-only"
+description = "Native zero-WebView2 desktop interface and system tray for GhostDPI."
+
+[[bin]]
+name = "GhostDPI"
+path = "src/main.rs"
+
+[dependencies]
+ghostdpi-core = { path = "../ghostdpi-core" }
+slint = { version = "1", default-features = false, features = [
+    "compat-1-2",
+    "std",
+    "backend-winit",
+    "renderer-software",
+    "accessibility",
+] }
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+slint-build = "1"
+winresource = "0.1"

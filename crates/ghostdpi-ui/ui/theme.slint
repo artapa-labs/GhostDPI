@@ -1,0 +1,100 @@
+import "../../../assets/fonts/Onest-Regular.ttf";
+import "../../../assets/fonts/Onest-Medium.ttf";
+import "../../../assets/fonts/Onest-SemiBold.ttf";
+
+export global Theme {
+    // Artapa obsidian surfaces (DESIGN.md & tokens.css)
+    // Pre-composited opaque tokens guarantee clean anti-aliased concentric rounded edges
+    // on Slint's CPU software renderer (no double-blended semi-transparent border speckles).
+    out property <color> bg: #060606;
+    out property <color> surface-1: #0D0D0D;
+    out property <color> surface-2: #141414;
+    out property <color> stage-base: #090909;
+    out property <color> glass: #141414;
+    out property <color> glass-hover: #1C1C1C;
+    out property <color> well: #191919;
+    out property <color> well-card: #1E1E1E;
+    out property <color> well-hover: #262626;
+    out property <color> well-pressed: #2F2F2F;
+    out property <color> well-disabled: #111111;
+    out property <color> border-soft: #262626;
+    out property <color> border-subtle: #1D1D1D;
+    out property <color> border-hover: #3D3D3D;
+
+    // Neutral typography (high contrast on obsidian)
+    out property <color> text-primary: #F5F5F5;
+    out property <color> text-secondary: #A6A6A6;
+    out property <color> text-muted: #868686;
+    out property <color> text-lead: #7B7B81;
+
+    // GhostDPI emerald-to-teal accent (html[data-host='ghostdpi'])
+    out property <color> accent-1: #34D399;
+    out property <color> accent-2: #10B981;
+    out property <color> accent-3: #0D9488;
+    out property <color> accent-on: #06150F;
+    out property <color> accent-soft: #0C231B;
+    out property <color> accent-ring: #18644B;
+    out property <brush> accent-gradient: @linear-gradient(135deg, #34D399 0%, #10B981 50%, #0D9488 100%);
+    out property <brush> accent-gradient-hover: @linear-gradient(135deg, #4ADEA8 0%, #16C68C 50%, #10A396 100%);
+    // Natural diagonal glass-edge lighting for uniform 1px accented borders (smooth top-left glow -> soft bottom-right fade)
+    out property <brush> accent-edge-gradient: @linear-gradient(135deg, #34D399 0%, #10B981 38%, #16654B 78%, #1C382E 100%);
+    out property <brush> accent-edge-soft: @linear-gradient(135deg, #279B74 0%, #18644B 48%, #154032 82%, #192B24 100%);
+    out property <brush> top-glow: @radial-gradient(circle, #10B98126 0%, #10B98100 72%);
+
+    // Semantic statuses (opaque pre-composited for crisp concentric borders)
+    out property <color> positive: #86E3B5;
+    out property <color> positive-bg: #0D221A;
+    out property <color> positive-ring: #2B5E48;
+    out property <color> warning: #F4C983;
+    out property <color> warning-bg: #201A10;
+    out property <color> warning-ring: #63512E;
+    out property <color> danger: #FF8585;
+    out property <color> danger-bg: #221212;
+    out property <color> danger-hover: #2E1717;
+    out property <color> danger-pressed: #3A1C1C;
+    out property <color> danger-ring: #662B2B;
+
+    // Radii
+    out property <length> r-card: 18px;
+    out property <length> r-inner: 12px;
+    out property <length> r-btn-key: 14px;
+    out property <length> r-btn: 12px;
+    out property <length> r-field: 10px;
+    out property <length> r-chip: 15px;
+    out property <length> r-pill: 12px;
+
+    // Font families
+    out property <string> font-ui: "Onest";
+    out property <string> font-mono: "Consolas";
+}
+
+export struct DnsItemData {
+    id: string,
+    name: string,
+    category: string,
+    category-label: string,
+    desc: string,
+    host: string,
+    is-ip-san: bool,
+    active: bool,
+    bench-ms: int,
+    cdn-ms: int,
+    bench-ok: bool,
+    bench-ran: bool,
+}
+
+export struct StrategyItemData {
+    index: int,
+    name: string,
+    desc: string,
+    active: bool,
+}
+
+export struct DiagCardData {
+    title: string,
+    detail: string,
+    severity: int, // 0=ok, 1=warn, 2=error, 3=info
+    has-repair: bool,
+    repair-label: string,
+    repair-idx: int,
+}

@@ -1,0 +1,300 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { GhostCard, PrimaryButton, SecondaryButton, FilterChip, InputWell, Divider } from "../components.slint";
+import { IconClose } from "../icons.slint";
+
+export component SiteTestView inherits Rectangle {
+    in property <bool> is-tr: true;
+    in property <bool> busy: false;
+    in property <bool> testing: false;
+    in-out property <string> test-input: "";
+    in property <bool> has-test-result: false;
+    in property <string> test-title: "";
+    in property <string> test-detail: "";
+    in property <string> test-meta: "";
+    in property <int> test-tone: 0; // 0=positive, 1=warn, 2=danger, 3=neutral
+
+    in property <string> list-mode: "all"; // "all" | "exclude" | "include"
+    in-out property <string> domain-input: "";
+    in property <[string]> active-domains: [];
+    in property <string> list-feedback: "";
+
+    callback run-site-test(string);
+    callback set-list-mode(string);
+    callback add-domain(string);
+    callback remove-domain(int);
+    callback add-turkish-bank-pack();
+    callback clear-domains();
+
+    background: transparent;
+
+    VerticalLayout {
+        width: 100%;
+        height: 100%;
+        padding: 28px;
+        spacing: 16px;
+
+        // Header
+        VerticalLayout {
+            spacing: 3px;
+            Text {
+                text: is-tr ? "Site Testi ve Alan Adı Listeleri" : "Site Tester and Domain Lists";
+                color: Theme.text-primary;
+                font-family: Theme.font-ui;
+                font-size: 20px;
+                font-weight: 600;
+            }
+            Text {
+                text: is-tr
+                    ? "Bir sitenin neden açılmadığını anlık analiz et veya bankacılık gibi hassas siteleri DPI işleminden hariç tut."
+                    : "Diagnose why a specific website fails to open, or exclude sensitive domains like banking portals.";
+                color: Theme.text-secondary;
+                font-family: Theme.font-ui;
+                font-size: 12.5px;
+                wrap: word-wrap;
+            }
+        }
+
+        // Instant Site Tester Card
+        GhostCard {
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        InputWell {
+                            text <=> root.test-input;
+                            mono: true;
+                            placeholder: is-tr ? "Site adresi yaz (ör. example.org)" : "Enter a domain (e.g. example.org)";
+                            accepted => { root.run-site-test(root.test-input); }
+                        }
+                    }
+                    PrimaryButton {
+                        label: root.testing
+                            ? (is-tr ? "Test Ediliyor..." : "Testing...")
+                            : (is-tr ? "Siteyi Test Et" : "Test Site");
+                        enabled: !root.testing && root.test-input != "";
+                        clicked => { root.run-site-test(root.test-input); }
+                    }
+                }
+
+                if root.has-test-result : Rectangle {
+                    border-radius: Theme.r-inner;
+                    background: test-tone == 0 ? Theme.positive-ring
+                        : test-tone == 1 ? Theme.warning-ring
+                        : test-tone == 2 ? Theme.danger-ring
+                        : Theme.border-soft;
+
+                    VerticalLayout {
+                        padding: 1px;
+                        Rectangle {
+                            border-radius: Theme.r-inner - 1px;
+                            background: test-tone == 0 ? Theme.positive-bg
+                                : test-tone == 1 ? Theme.warning-bg
+                                : test-tone == 2 ? Theme.danger-bg
+                                : Theme.well;
+
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 4px;
+                                Text {
+                                    text: root.test-title;
+                                    color: test-tone == 0 ? Theme.positive
+                                        : test-tone == 1 ? Theme.warning
+                                        : test-tone == 2 ? Theme.danger
+                                        : Theme.text-primary;
+                                    font-family: Theme.font-ui;
+                                    font-size: 13.5px;
+                                    font-weight: 600;
+                                    wrap: word-wrap;
+                                }
+                                Text {
+                                    text: root.test-detail;
+                                    color: Theme.text-primary;
+                                    font-family: Theme.font-ui;
+                                    font-size: 12.5px;
+                                    wrap: word-wrap;
+                                }
+                                if root.test-meta != "" : Text {
+                                    text: root.test-meta;
+                                    color: Theme.text-muted;
+                                    font-family: Theme.font-mono;
+                                    font-size: 11.5px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Domain Lists Card (stretches vertically so ScrollView shows all domains cleanly!)
+        GhostCard {
+            vertical-stretch: 1;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: space-between;
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        Text {
+                            text: is-tr ? "Kapsam ve Hariç Tutma Listesi" : "Scope and Exclusion List";
+                            color: Theme.text-primary;
+                            font-family: Theme.font-ui;
+                            font-size: 14.5px;
+                            font-weight: 600;
+                        }
+                        Text {
+                            text: list-mode == "include"
+                                ? (is-tr ? "DPI yalnızca aşağıdaki sitelere uygulanır." : "DPI applies only to the domains listed below.")
+                                : list-mode == "exclude"
+                                    ? (is-tr ? "Aşağıdaki siteler DPI işleminden tamamen hariç tutulur." : "Domains below are completely bypassed by DPI processing.")
+                                    : (is-tr ? "GhostDPI şu an tüm web sitelerinde aktif." : "GhostDPI currently applies to all websites.");
+                            color: Theme.text-secondary;
+                            font-family: Theme.font-ui;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        HorizontalLayout {
+                            spacing: 6px;
+                            FilterChip {
+                                label: is-tr ? "Tüm Siteler" : "All Sites";
+                                selected: list-mode == "all";
+                                clicked => { root.set-list-mode("all"); }
+                            }
+                            FilterChip {
+                                label: is-tr ? "Hariç Tut" : "Exclude";
+                                selected: list-mode == "exclude";
+                                clicked => { root.set-list-mode("exclude"); }
+                            }
+                            FilterChip {
+                                label: is-tr ? "Yalnızca Liste" : "Include Only";
+                                selected: list-mode == "include";
+                                clicked => { root.set-list-mode("include"); }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    InputWell {
+                        horizontal-stretch: 1;
+                        text <=> root.domain-input;
+                        mono: true;
+                        placeholder: is-tr ? "Alan adı ekle (ör. turkiye.gov.tr)" : "Add domain (e.g. bank.example.com)";
+                        accepted => {
+                            root.add-domain(root.domain-input);
+                            root.domain-input = "";
+                        }
+                    }
+                    SecondaryButton {
+                        label: is-tr ? "Ekle" : "Add";
+                        enabled: !root.busy && root.domain-input != "";
+                        clicked => {
+                            root.add-domain(root.domain-input);
+                            root.domain-input = "";
+                        }
+                    }
+                    if list-mode != "include" : SecondaryButton {
+                        label: is-tr ? "Banka ve e-Devlet Ekle" : "Add TR Banks & e-Devlet";
+                        enabled: !root.busy;
+                        clicked => { root.add-turkish-bank-pack(); }
+                    }
+                }
+
+                if root.list-feedback != "" : Text {
+                    text: root.list-feedback;
+                    color: Theme.positive;
+                    font-family: Theme.font-ui;
+                    font-size: 12px;
+                }
+
+                Divider {}
+
+                ScrollView {
+                    vertical-stretch: 1;
+                    width: 100%;
+
+                    VerticalLayout {
+                        spacing: 6px;
+                        padding-right: 8px;
+                        alignment: start;
+
+                        if root.active-domains.length == 0 : Text {
+                            text: is-tr
+                                ? "Bu listede henüz alan adı yok. Yukarıdan eklediğinde GhostDPI otomatik olarak güncellenir."
+                                : "No domains in this list yet. Add a domain above and GhostDPI updates automatically.";
+                            color: Theme.text-muted;
+                            font-family: Theme.font-ui;
+                            font-size: 12.5px;
+                            wrap: word-wrap;
+                        }
+
+                        for dom[idx] in root.active-domains : Rectangle {
+                            height: 36px;
+                            border-radius: Theme.r-field;
+                            background: Theme.border-soft;
+
+                            HorizontalLayout {
+                                padding: 1px;
+                                Rectangle {
+                                    border-radius: Theme.r-field - 1px;
+                                    background: Theme.well;
+
+                                    HorizontalLayout {
+                                        padding-left: 11px;
+                                        padding-right: 7px;
+                                        alignment: space-between;
+
+                                        Text {
+                                            text: dom;
+                                            color: Theme.text-primary;
+                                            font-family: Theme.font-mono;
+                                            font-size: 12.5px;
+                                            vertical-alignment: center;
+                                        }
+
+                                        VerticalLayout {
+                                            alignment: center;
+                                            Rectangle {
+                                                width: 26px;
+                                                height: 26px;
+                                                border-radius: 7px;
+                                                background: del-ta.has-hover ? Theme.danger-bg : transparent;
+                                                del-ta := TouchArea {
+                                                    mouse-cursor: pointer;
+                                                    clicked => { root.remove-domain(idx); }
+                                                }
+                                                IconClose {
+                                                    x: 6px;
+                                                    y: 6px;
+                                                    stroke-color: del-ta.has-hover ? Theme.danger : Theme.text-muted;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

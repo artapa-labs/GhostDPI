@@ -11,6 +11,11 @@ void dns_shutdown(void);
 void dns_reset_connections(void);
 int  dns_profile_valid(const char *name);
 const char *dns_active_profile(void);
+int  dns_parse_ipv4(const char *s, UINT8 out[4]);
+int  dns_parse_custom_url(const char *url, char *host, size_t host_cap,
+                          UINT16 *port, char *path, size_t path_cap);
+int  dns_is_bootstrap_host(const char *name);
+size_t dns_bootstrap_reply(const UINT8 *query, size_t qlen, UINT8 *out, size_t cap);
 
 /* Runs fn(ctx) on the engine's small DNS thread pool. Returns 0 if it could not be queued. */
 int  dns_submit(PTP_SIMPLE_CALLBACK fn, void *ctx);

@@ -23,3 +23,7 @@ size_t hostlist_count(const hostlist *hl);
 
 /* Finds the Host header value in a plain HTTP request (trims spaces and :port). */
 int http_find_host(const uint8_t *p, size_t plen, size_t *off, size_t *len);
+
+/* Mutates the plain HTTP Host: header name in place to hOsT: (same byte length).
+ * Returns 1 if a Host header was found and updated, 0 otherwise. */
+int http_mutate_hostcase(uint8_t *p, size_t plen);

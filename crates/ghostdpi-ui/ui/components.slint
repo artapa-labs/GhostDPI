@@ -1,0 +1,412 @@
+import { Theme } from "theme.slint";
+
+// Concentric uniform-1px card with smooth diagonal emerald sheen animation.
+// Always uses integer 1px padding so all 4 edges have identical physical thickness.
+export component GhostCard inherits Rectangle {
+    in property <bool> accented: false;
+    in property <color> card-bg: Theme.surface-2;
+    in property <color> card-border: Theme.border-soft;
+    in property <brush> accent-border: Theme.accent-edge-gradient;
+
+    background: root.card-border;
+    border-radius: Theme.r-card;
+    animate background { duration: 180ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        border-radius: Theme.r-card;
+        background: root.accent-border;
+        opacity: root.accented ? 1.0 : 0.0;
+        animate opacity { duration: 180ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    }
+
+    VerticalLayout {
+        padding: 1px;
+
+        Rectangle {
+            border-radius: Theme.r-card - 1px;
+            background: root.card-bg;
+            clip: true;
+            animate background { duration: 180ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+            @children
+        }
+    }
+}
+
+export component PrimaryButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 40px;
+    min-width: 112px;
+    border-radius: Theme.r-btn-key;
+    background: Theme.accent-gradient;
+    opacity: root.enabled ? 1.0 : 0.45;
+    animate opacity { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+    // Smooth hover lift overlay
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        border-radius: Theme.r-btn-key;
+        background: Theme.accent-gradient-hover;
+        opacity: (root.enabled && ta.has-hover && !ta.pressed) ? 1.0 : 0.0;
+        animate opacity { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    }
+
+    // Crisp tactile press overlay
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        border-radius: Theme.r-btn-key;
+        background: Theme.accent-3;
+        opacity: (root.enabled && ta.pressed) ? 1.0 : 0.0;
+        animate opacity { duration: 95ms; easing: ease-out; }
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        alignment: center;
+        Text {
+            text: root.label;
+            color: Theme.accent-on;
+            font-family: Theme.font-ui;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component SecondaryButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> compact: false;
+    callback clicked();
+
+    height: compact ? 32px : 38px;
+    min-width: compact ? 76px : 96px;
+    border-radius: Theme.r-btn;
+    background: (root.enabled && ta.has-hover) ? Theme.border-hover : Theme.border-soft;
+    opacity: root.enabled ? 1.0 : 0.50;
+    animate background { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    animate opacity { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+    HorizontalLayout {
+        padding: 1px;
+
+        Rectangle {
+            border-radius: Theme.r-btn - 1px;
+            background: (root.enabled && ta.pressed) ? Theme.well-pressed
+                : (root.enabled && ta.has-hover) ? Theme.well-hover
+                : Theme.well;
+            animate background { duration: 140ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+            ta := TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: root.enabled ? pointer : default;
+                clicked => { root.clicked(); }
+            }
+
+            HorizontalLayout {
+                padding-left: compact ? 11px : 14px;
+                padding-right: compact ? 11px : 14px;
+                alignment: center;
+                Text {
+                    text: root.label;
+                    color: Theme.text-primary;
+                    font-family: Theme.font-ui;
+                    font-size: compact ? 12px : 13px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+export component DangerButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 36px;
+    min-width: 96px;
+    border-radius: Theme.r-btn;
+    background: Theme.danger-ring;
+    opacity: root.enabled ? 1.0 : 0.45;
+    animate opacity { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+    HorizontalLayout {
+        padding: 1px;
+
+        Rectangle {
+            border-radius: Theme.r-btn - 1px;
+            background: (root.enabled && ta.pressed) ? Theme.danger-pressed
+                : (root.enabled && ta.has-hover) ? Theme.danger-hover
+                : Theme.danger-bg;
+            animate background { duration: 140ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+            ta := TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: root.enabled ? pointer : default;
+                clicked => { root.clicked(); }
+            }
+
+            HorizontalLayout {
+                padding-left: 13px;
+                padding-right: 13px;
+                alignment: center;
+                Text {
+                    text: root.label;
+                    color: Theme.danger;
+                    font-family: Theme.font-ui;
+                    font-size: 12.5px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+export component StatusPill inherits Rectangle {
+    in property <string> label;
+    in property <int> tone: 0; // 0=positive, 1=warning, 2=danger, 3=neutral
+
+    height: 24px;
+    border-radius: Theme.r-pill;
+    background: tone == 0 ? Theme.positive-ring
+        : tone == 1 ? Theme.warning-ring
+        : tone == 2 ? Theme.danger-ring
+        : Theme.border-soft;
+    animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+    HorizontalLayout {
+        padding: 1px;
+
+        Rectangle {
+            border-radius: Theme.r-pill - 1px;
+            background: tone == 0 ? Theme.positive-bg
+                : tone == 1 ? Theme.warning-bg
+                : tone == 2 ? Theme.danger-bg
+                : Theme.well;
+            animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+            HorizontalLayout {
+                padding-left: 9px;
+                padding-right: 9px;
+                spacing: 6px;
+                alignment: center;
+
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 6px;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: tone == 0 ? Theme.accent-1
+                            : tone == 1 ? Theme.warning
+                            : tone == 2 ? Theme.danger
+                            : Theme.text-muted;
+                        animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                    }
+                }
+
+                Text {
+                    text: root.label;
+                    color: tone == 0 ? Theme.positive
+                        : tone == 1 ? Theme.warning
+                        : tone == 2 ? Theme.danger
+                        : Theme.text-secondary;
+                    font-family: Theme.font-ui;
+                    font-size: 11.5px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                    animate color { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                }
+            }
+        }
+    }
+}
+
+export component FilterChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected: false;
+    callback clicked();
+
+    height: 30px;
+    border-radius: Theme.r-chip;
+    background: ta.has-hover ? Theme.border-hover : Theme.border-soft;
+    animate background { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+    // Smooth diagonal emerald ring when selected
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        border-radius: Theme.r-chip;
+        background: Theme.accent-edge-gradient;
+        opacity: root.selected ? 1.0 : 0.0;
+        animate opacity { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    }
+
+    HorizontalLayout {
+        padding: 1px;
+
+        Rectangle {
+            border-radius: Theme.r-chip - 1px;
+            background: selected ? Theme.accent-soft
+                : ta.pressed ? Theme.well-pressed
+                : ta.has-hover ? Theme.well-hover
+                : Theme.well;
+            animate background { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+            ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.clicked(); }
+            }
+
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                alignment: center;
+                Text {
+                    text: root.label;
+                    color: selected ? Theme.positive : Theme.text-secondary;
+                    font-family: Theme.font-ui;
+                    font-size: 12px;
+                    font-weight: selected ? 600 : 500;
+                    vertical-alignment: center;
+                    animate color { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                }
+            }
+        }
+    }
+}
+
+export component ToggleSwitch inherits Rectangle {
+    in property <bool> checked: false;
+    in property <bool> enabled: true;
+    callback toggled();
+
+    width: 42px;
+    height: 24px;
+    border-radius: 12px;
+    background: checked ? Theme.accent-1 : Theme.border-hover;
+    opacity: root.enabled ? 1.0 : 0.55;
+    animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    animate opacity { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        border-radius: 11px;
+        background: checked ? Theme.accent-2 : #262626;
+        animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.toggled(); }
+    }
+
+    Rectangle {
+        x: checked ? 21px : 4px;
+        y: 4px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: checked ? #06150F : #D4D4D8;
+        animate x { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+        animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    }
+}
+
+export component Divider inherits Rectangle {
+    height: 1px;
+    background: Theme.border-subtle;
+}
+
+export component InputWell inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder: "";
+    in property <bool> mono: false;
+    in property <bool> compact: false;
+    callback accepted();
+    callback edited(string);
+
+    height: compact ? 32px : 38px;
+    border-radius: Theme.r-field;
+    background: ti.has-focus ? Theme.accent-2 : Theme.border-soft;
+    animate background { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+    HorizontalLayout {
+        padding: 1px;
+
+        Rectangle {
+            border-radius: Theme.r-field - 1px;
+            background: Theme.well;
+
+            HorizontalLayout {
+                padding-left: compact ? 10px : 12px;
+                padding-right: compact ? 10px : 12px;
+                alignment: stretch;
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    clip: true;
+
+                    if root.text == "" : Text {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        height: parent.height;
+                        text: root.placeholder;
+                        color: Theme.text-muted;
+                        font-family: root.mono ? Theme.font-mono : Theme.font-ui;
+                        font-size: compact ? 12px : 12.5px;
+                        vertical-alignment: center;
+                    }
+
+                    ti := TextInput {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        height: parent.height;
+                        text <=> root.text;
+                        color: Theme.text-primary;
+                        selection-background-color: #10B98155;
+                        selection-foreground-color: #FFFFFF;
+                        font-family: root.mono ? Theme.font-mono : Theme.font-ui;
+                        font-size: compact ? 12px : 12.5px;
+                        vertical-alignment: center;
+                        single-line: true;
+                        accepted => { root.accepted(); }
+                        edited => { root.edited(self.text); }
+                    }
+                }
+            }
+        }
+    }
+}

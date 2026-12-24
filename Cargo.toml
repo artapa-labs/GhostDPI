@@ -1,0 +1,16 @@
+[workspace]
+members = ["crates/ghostdpi-core", "crates/ghostdpi-ui"]
+resolver = "3"
+
+[workspace.package]
+version = "2.0.0"
+edition = "2024"
+authors = ["Artapa"]
+repository = "https://github.com/artapa-labs/GhostDPI"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -33,8 +33,16 @@ hostlist g_include;
 
 static UINT8 g_fake_tls[600];
 static UINT g_fake_tls_len;
-static const char g_fake_http[] =
+static char g_fake_http[320] =
     "GET / HTTP/1.1\r\nHost: www.w3.org\r\nUser-Agent: Mozilla/5.0\r\nAccept: */*\r\n\r\n";
+static UINT g_fake_http_len = 74;
+/* RFC 2385 TCP MD5 Signature Option (kind 19, len 18, 16-byte digest) + 2 NOPs = 20 B. */
+static UINT8 g_md5_opt[20] = {
+    19, 18,
+    0x47, 0x68, 0x6F, 0x73, 0x74, 0x44, 0x50, 0x49,
+    0xA5, 0x5A, 0x3C, 0xC3, 0x91, 0x2E, 0x7B, 0xD4,
+    1, 1
+};
 
 static char g_filter[2048];
 
@@ -82,7 +90,7 @@ const char *engine_filter(void)
 {
     char out[1536] = "";
     const char *sep = "";
-    int need_name = g_opts.tls && (g_opts.split_sni || lists_active());
+    int need_name = g_opts.tls && (g_opts.split_sni || g_opts.split_multi || lists_active());
     int need_hops = (g_opts.tls || g_opts.http) && g_opts.fake_ttl > 0;
 
     if (g_opts.tls)
@@ -184,29 +192,87 @@ static UINT16 g_id_seq;
 static LONG g_send_fails;
 static ULONGLONG g_send_log_ms;
 
-/* Copies the IP/TCP headers of `pkt` in front of `payload` and fixes lengths, sequence and
- * TTL. Checksums are left to the caller. Returns the new length, or 0 if it does not fit. */
-UINT build_segment(UINT8 *out, UINT cap, const UINT8 *pkt, UINT hdr_len, UINT tcp_off,
-                   const UINT8 *payload, UINT plen, UINT32 seq_off, int ttl, int badseq)
+int fake_sni_valid(const char *s)
 {
-    UINT total = hdr_len + plen;
+    size_t i, n;
+    int has_dot = 0;
+
+    if (!s || !s[0])
+        return 0;
+    n = strlen(s);
+    if (n > 200 || s[0] == '.' || s[0] == '-' || s[n - 1] == '.' || s[n - 1] == '-')
+        return 0;
+    for (i = 0; i < n; i++) {
+        char c = s[i];
+        int alnum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+        if (c == '.') {
+            if (s[i - 1] == '.' || s[i - 1] == '-')
+                return 0;
+            has_dot = 1;
+        } else if (c == '-') {
+            if (s[i - 1] == '.')
+                return 0;
+        } else if (!alnum) {
+            return 0;
+        }
+    }
+    return has_dot;
+}
+
+/* Copies the IP/TCP headers of `pkt` in front of `payload` and fixes lengths, sequence and
+ * TTL. When `md5sig` is set, adds a 20-byte RFC 2385 TCP MD5 option to the decoy header
+ * (keeping TCP header length <= 60 bytes). Checksums are left to the caller. */
+UINT build_segment(UINT8 *out, UINT cap, const UINT8 *pkt, UINT hdr_len, UINT tcp_off,
+                   const UINT8 *payload, UINT plen, UINT32 seq_off, int ttl, int badseq,
+                   int md5sig)
+{
+    UINT new_hdr = hdr_len, total;
     PWINDIVERT_TCPHDR tcp;
 
-    if (total > cap || tcp_off + sizeof(WINDIVERT_TCPHDR) > hdr_len)
+    if (tcp_off + sizeof(WINDIVERT_TCPHDR) > hdr_len)
         return 0;
-    memcpy(out, pkt, hdr_len);
-    memcpy(out + hdr_len, payload, plen);
+    if (md5sig) {
+        UINT orig_tcp_len = hdr_len - tcp_off;
+        if (orig_tcp_len + 20 <= 60) {
+            new_hdr = hdr_len + 20;
+            total = new_hdr + plen;
+            if (total > cap)
+                return 0;
+            memcpy(out, pkt, hdr_len);
+            memcpy(out + hdr_len, g_md5_opt, sizeof g_md5_opt);
+        } else {
+            /* Guard the 4-bit HdrLength (max 60 B) by replacing original TCP options on decoys. */
+            new_hdr = tcp_off + 40;
+            total = new_hdr + plen;
+            if (total > cap)
+                return 0;
+            memcpy(out, pkt, tcp_off + 20);
+            memcpy(out + tcp_off + 20, g_md5_opt, sizeof g_md5_opt);
+        }
+        tcp = (PWINDIVERT_TCPHDR)(out + tcp_off);
+        tcp->HdrLength = (UINT8)((new_hdr - tcp_off) / 4);
+    } else {
+        total = hdr_len + plen;
+        if (total > cap)
+            return 0;
+        memcpy(out, pkt, hdr_len);
+        tcp = (PWINDIVERT_TCPHDR)(out + tcp_off);
+    }
+    memcpy(out + new_hdr, payload, plen);
 
     if ((out[0] >> 4) == 4) {
         PWINDIVERT_IPHDR ip = (PWINDIVERT_IPHDR)out;
+        if (total > 0xFFFFu)
+            return 0;
         ip->Length = bswap16((UINT16)total);
         if (ttl > 0) ip->TTL = (UINT8)ttl;
     } else {
         PWINDIVERT_IPV6HDR ip6 = (PWINDIVERT_IPV6HDR)out;
+        if (total < sizeof(WINDIVERT_IPV6HDR) || total - sizeof(WINDIVERT_IPV6HDR) > 0xFFFFu)
+            return 0;
         ip6->Length = bswap16((UINT16)(total - sizeof(WINDIVERT_IPV6HDR)));
         if (ttl > 0) ip6->HopLimit = (UINT8)ttl;
     }
-    tcp = (PWINDIVERT_TCPHDR)(out + tcp_off);
     tcp->SeqNum = bswap32(bswap32(tcp->SeqNum) + seq_off);
     if (badseq) {
         tcp->SeqNum = bswap32(bswap32(tcp->SeqNum) - 10000);
@@ -241,11 +307,13 @@ int decoy_ttl(int configured, int hops)
 
 static void send_segment(emit_fn emit, const UINT8 *pkt, UINT hdr_len, UINT tcp_off,
                          const WINDIVERT_ADDRESS *addr, const UINT8 *payload, UINT plen,
-                         UINT32 seq_off, int ttl, int badsum, int badseq, int clear_psh)
+                         UINT32 seq_off, int ttl, int badsum, int badseq, int md5sig,
+                         int clear_psh)
 {
     static UINT8 buf[WINDIVERT_MTU_MAX];       /* the packet loop runs on one thread */
     WINDIVERT_ADDRESS a = *addr;
-    UINT len = build_segment(buf, sizeof buf, pkt, hdr_len, tcp_off, payload, plen, seq_off, ttl, badseq);
+    UINT len = build_segment(buf, sizeof buf, pkt, hdr_len, tcp_off, payload, plen,
+                             seq_off, ttl, badseq, md5sig);
 
     if (len == 0)
         return;
@@ -273,18 +341,22 @@ static void send_chunked(emit_fn emit, const UINT8 *pkt, UINT hdr, UINT tcp_off,
         UINT rem = plen - off;
         UINT chunk = rem > max_seg ? max_seg : rem;
         send_segment(emit, pkt, hdr, tcp_off, addr, payload + off, chunk, seq_off + off,
-                     0, 0, 0, rem > chunk);
+                     0, 0, 0, 0, rem > chunk);
         off += chunk;
     }
 }
 
 /* Sends the payload of `pkt` cut at `pos`, in the configured order (whole when `pos` is not
- * inside it). */
+ * inside it). When `mutated` is set, rebuilds the segment so checksums cover the changed bytes. */
 static void send_split(emit_fn emit, const UINT8 *pkt, UINT len, const WINDIVERT_ADDRESS *addr,
-                       UINT hdr, UINT tcp_off, const UINT8 *payload, UINT dlen, UINT pos)
+                       UINT hdr, UINT tcp_off, const UINT8 *payload, UINT dlen, UINT pos,
+                       int mutated)
 {
     if (pos == 0 || pos >= dlen) {
-        emit(pkt, len, addr);
+        if (mutated)
+            send_chunked(emit, pkt, hdr, tcp_off, addr, payload, dlen, 0);
+        else
+            emit(pkt, len, addr);
         return;
     }
     if (g_opts.reverse) {
@@ -296,19 +368,44 @@ static void send_split(emit_fn emit, const UINT8 *pkt, UINT len, const WINDIVERT
     }
 }
 
+/* Sends the payload of `pkt` cut into 3 segments [0..p1), [p1..p2), [p2..dlen) with 0 seq drift. */
+static void send_split_multi(emit_fn emit, const UINT8 *pkt, UINT len, const WINDIVERT_ADDRESS *addr,
+                             UINT hdr, UINT tcp_off, const UINT8 *payload, UINT dlen,
+                             UINT p1, UINT p2, int mutated)
+{
+    if (p1 == 0 || p1 >= dlen) {
+        send_split(emit, pkt, len, addr, hdr, tcp_off, payload, dlen, p2, mutated);
+        return;
+    }
+    if (p2 <= p1 || p2 >= dlen) {
+        send_split(emit, pkt, len, addr, hdr, tcp_off, payload, dlen, p1, mutated);
+        return;
+    }
+    if (g_opts.reverse) {
+        send_chunked(emit, pkt, hdr, tcp_off, addr, payload + p2, dlen - p2, p2);
+        send_chunked(emit, pkt, hdr, tcp_off, addr, payload + p1, p2 - p1, p1);
+        send_chunked(emit, pkt, hdr, tcp_off, addr, payload, p1, 0);
+    } else {
+        send_chunked(emit, pkt, hdr, tcp_off, addr, payload, p1, 0);
+        send_chunked(emit, pkt, hdr, tcp_off, addr, payload + p1, p2 - p1, p1);
+        send_chunked(emit, pkt, hdr, tcp_off, addr, payload + p2, dlen - p2, p2);
+    }
+}
+
 /* Sends the start of a request (a ClientHello or an HTTP request line) changed for the filter:
- * decoys, then the real data in two parts. `name` is the server name when a later segment gave
- * it, else NULL (it is read from this packet). The site lists may leave the request alone. */
+ * decoys, then the real data split in 2 or 3 parts. `name` is the server name when a later
+ * segment gave it, else NULL (it is read from this packet). The site lists may leave it alone. */
 static void desync(const UINT8 *pkt, UINT len, const WINDIVERT_ADDRESS *addr, const flow_key *k,
                    const char *name, size_t name_len, emit_fn emit)
 {
+    static UINT8 mut_buf[WINDIVERT_MTU_MAX];   /* single-threaded packet loop */
     PWINDIVERT_TCPHDR tcp = NULL;
     PVOID data = NULL;
     UINT dlen = 0, hdr, tcp_off, pos, r;
     const UINT8 *payload, *fake;
     UINT fake_len;
     size_t sni_off = 0, sni_len = 0, host_off = 0;
-    int is_tls, has_sni = 0, ttl;
+    int is_tls, has_sni = 0, ttl, mutated = 0;
 
     if (!WinDivertHelperParsePacket(pkt, len, NULL, NULL, NULL, NULL, NULL, &tcp, NULL,
                                     &data, &dlen, NULL, NULL) || !tcp || !data || dlen < 2) {
@@ -337,25 +434,47 @@ static void desync(const UINT8 *pkt, UINT len, const WINDIVERT_ADDRESS *addr, co
     if (g_opts.verbose && name)
         log_msg("desync: %.*s (%s)\n", (int)name_len, name, is_tls ? "tls" : "http");
 
+    if (!is_tls && g_opts.http_hostcase && dlen <= sizeof mut_buf) {
+        memcpy(mut_buf, payload, dlen);
+        if (http_mutate_hostcase(mut_buf, dlen)) {
+            payload = mut_buf;
+            mutated = 1;
+        }
+    }
+
     fake = is_tls ? g_fake_tls : (const UINT8 *)g_fake_http;
-    fake_len = is_tls ? g_fake_tls_len : (UINT)(sizeof g_fake_http - 1);
+    fake_len = is_tls ? g_fake_tls_len : g_fake_http_len;
 
     /* 1. Decoys: reach the filter, never the server. */
     ttl = decoy_ttl(g_opts.fake_ttl, hops_find(k));
     for (r = 0; ttl >= 0 && r < (UINT)g_opts.fake_repeat; r++) {
         if (g_opts.fake_badsum)
-            send_segment(emit, pkt, hdr, tcp_off, addr, fake, fake_len, 0, ttl, 1, 0, 0);
+            send_segment(emit, pkt, hdr, tcp_off, addr, fake, fake_len, 0, ttl, 1, 0, 0, 0);
         if (g_opts.fake_badseq)
-            send_segment(emit, pkt, hdr, tcp_off, addr, fake, fake_len, 0, ttl, 0, 1, 0);
-        if (!g_opts.fake_badsum && !g_opts.fake_badseq && ttl > 0)
-            send_segment(emit, pkt, hdr, tcp_off, addr, fake, fake_len, 0, ttl, 0, 0, 0);
+            send_segment(emit, pkt, hdr, tcp_off, addr, fake, fake_len, 0, ttl, 0, 1, 0, 0);
+        if (g_opts.fake_md5sig)
+            send_segment(emit, pkt, hdr, tcp_off, addr, fake, fake_len, 0, ttl, 0, 0, 1, 0);
+        if (!g_opts.fake_badsum && !g_opts.fake_badseq && !g_opts.fake_md5sig && ttl > 0)
+            send_segment(emit, pkt, hdr, tcp_off, addr, fake, fake_len, 0, ttl, 0, 0, 0, 0);
     }
 
-    /* 2. The real request, in two parts: inside the name when it is here and asked for. */
-    pos = (UINT)g_opts.split_pos;
-    if (g_opts.split_sni && has_sni)
-        pos = (UINT)(sni_off + (sni_len > 1 ? sni_len / 2 : 0));
-    send_split(emit, pkt, len, addr, hdr, tcp_off, payload, dlen, pos);
+    /* 2. The real request, split in 2 or 3 parts. */
+    if (g_opts.split_multi) {
+        UINT p1 = g_opts.split_pos > 0 ? (UINT)g_opts.split_pos : 2;
+        UINT p2 = 0;
+        if (has_sni)
+            p2 = (UINT)(sni_off + (sni_len > 1 ? sni_len / 2 : 0));
+        else if (!is_tls && host_off > 0 && name_len > 1)
+            p2 = (UINT)(host_off + name_len / 2);
+        else if (dlen > p1 + 1)
+            p2 = p1 + (dlen - p1) / 2;
+        send_split_multi(emit, pkt, len, addr, hdr, tcp_off, payload, dlen, p1, p2, mutated);
+    } else {
+        pos = (UINT)g_opts.split_pos;
+        if (g_opts.split_sni && has_sni)
+            pos = (UINT)(sni_off + (sni_len > 1 ? sni_len / 2 : 0));
+        send_split(emit, pkt, len, addr, hdr, tcp_off, payload, dlen, pos, mutated);
+    }
 }
 
 /* ---- ClientHellos longer than one segment ---- */
@@ -433,7 +552,7 @@ static int hello_wait(const UINT8 *pkt, UINT len, const WINDIVERT_ADDRESS *addr,
     size_t off, n;
     pending_hello *p;
 
-    if (!(g_opts.split_sni || lists_active()) || dlen >= total || dlen > sizeof p->hello ||
+    if (!(g_opts.split_sni || g_opts.split_multi || lists_active()) || dlen >= total || dlen > sizeof p->hello ||
         tls_find_sni(payload, dlen, &off, &n))
         return 0;
     p = pending_new(k, emit);
@@ -505,9 +624,9 @@ static void hello_rest(const UINT8 *pkt, UINT len, const WINDIVERT_ADDRESS *addr
     } else if (g_opts.verbose) {
         log_msg("desync: %.*s (tls, name in a later segment)\n", (int)n, name);
     }
-    if (g_opts.split_sni && off >= start && off + n <= start + dlen)
+    if ((g_opts.split_sni || g_opts.split_multi) && off >= start && off + n <= start + dlen)
         send_split(emit, pkt, len, addr, (UINT)(payload - pkt), (UINT)((const UINT8 *)tcp - pkt),
-                   payload, dlen, (UINT)(off - start + (n > 1 ? n / 2 : 0)));
+                   payload, dlen, (UINT)(off - start + (n > 1 ? n / 2 : 0)), 0);
     else
         emit(pkt, len, addr);                  /* the name is elsewhere, or already cut in two */
 }
@@ -602,10 +721,24 @@ static uint32_t make_seed(void)
 
 void engine_reset(void)
 {
+    const char *sni = fake_sni_valid(g_opts.fake_sni) ? g_opts.fake_sni : "www.w3.org";
+    uint32_t seed = make_seed();
     UINT i;
+    int n;
+
     if (g_opts.tls)
-        g_fake_tls_len = (UINT)tls_build_hello_seeded(g_fake_tls, sizeof g_fake_tls,
-                                                      "www.w3.org", make_seed());
+        g_fake_tls_len = (UINT)tls_build_hello_seeded(g_fake_tls, sizeof g_fake_tls, sni, seed);
+    n = snprintf(g_fake_http, sizeof g_fake_http,
+                 "GET / HTTP/1.1\r\nHost: %s\r\nUser-Agent: Mozilla/5.0\r\nAccept: */*\r\n\r\n", sni);
+    g_fake_http_len = n > 0 && (size_t)n < sizeof g_fake_http ? (UINT)n : 0;
+
+    g_md5_opt[0] = 19; g_md5_opt[1] = 18;
+    for (i = 0; i < 16; i++) {
+        seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+        g_md5_opt[2 + i] = (UINT8)((seed & 0xFF) ? (seed & 0xFF) : 0xA5);
+    }
+    g_md5_opt[18] = 1; g_md5_opt[19] = 1;
+
     memset(g_hops_used, 0, sizeof g_hops_used);
     for (i = 0; i < PENDING_SLOTS; i++)
         g_pending[i].used = 0;

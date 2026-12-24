@@ -1,0 +1,595 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { GhostCard, PrimaryButton, SecondaryButton, StatusPill, Divider } from "../components.slint";
+import { IconCheck, IconAlert } from "../icons.slint";
+
+component StepDot inherits HorizontalLayout {
+    in property <int> num;
+    in property <string> label;
+    in property <int> current;
+    spacing: 8px;
+    alignment: center;
+
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 24px;
+            height: 24px;
+            border-radius: 12px;
+            background: Theme.border-soft;
+
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: 24px;
+                height: 24px;
+                border-radius: 12px;
+                background: Theme.accent-edge-gradient;
+                opacity: num <= current ? 1.0 : 0.0;
+                animate opacity { duration: 180ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+            }
+
+            Rectangle {
+                x: 1px;
+                y: 1px;
+                width: 22px;
+                height: 22px;
+                border-radius: 11px;
+                background: num < current ? Theme.accent-2
+                    : num == current ? Theme.accent-soft
+                    : Theme.well;
+                animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+                if num < current : IconCheck {
+                    x: 4px;
+                    y: 4px;
+                    width: 14px;
+                    height: 14px;
+                    stroke-color: Theme.accent-on;
+                }
+                if num >= current : Text {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    text: num;
+                    color: num == current ? Theme.positive : Theme.text-muted;
+                    font-family: Theme.font-ui;
+                    font-size: 11.5px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    animate color { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                }
+            }
+        }
+    }
+
+    Text {
+        text: label;
+        color: num <= current ? Theme.text-primary : Theme.text-muted;
+        font-family: Theme.font-ui;
+        font-size: 12.5px;
+        font-weight: num == current ? 600 : 500;
+        vertical-alignment: center;
+    }
+}
+
+component GoalOption inherits Rectangle {
+    in property <string> title;
+    in property <string> desc;
+    in property <string> tag: "";
+    in property <bool> selected: false;
+    callback clicked();
+
+    border-radius: Theme.r-inner;
+    background: ta.has-hover ? Theme.border-hover : Theme.border-soft;
+    animate background { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+    // Uniform 1px smooth diagonal emerald sheen when selected
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        border-radius: Theme.r-inner;
+        background: Theme.accent-edge-gradient;
+        opacity: root.selected ? 1.0 : 0.0;
+        animate opacity { duration: 170ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    }
+
+    VerticalLayout {
+        padding: 1px;
+
+        Rectangle {
+            border-radius: Theme.r-inner - 1px;
+            background: selected ? Theme.accent-soft
+                : ta.pressed ? Theme.well-pressed
+                : ta.has-hover ? Theme.well-hover
+                : Theme.well;
+            animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+            ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.clicked(); }
+            }
+
+            HorizontalLayout {
+                padding: 14px;
+                spacing: 12px;
+                alignment: space-between;
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 4px;
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+
+                        Text {
+                            text: root.title;
+                            color: Theme.text-primary;
+                            font-family: Theme.font-ui;
+                            font-size: 13.5px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+
+                        if root.tag != "" : VerticalLayout {
+                            alignment: center;
+                            StatusPill {
+                                label: root.tag;
+                                tone: 0;
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: root.desc;
+                        color: Theme.text-secondary;
+                        font-family: Theme.font-ui;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 18px;
+                        height: 18px;
+                        border-radius: 9px;
+                        background: selected ? Theme.accent-1 : Theme.border-hover;
+                        animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+                        Rectangle {
+                            x: 1px;
+                            y: 1px;
+                            width: 16px;
+                            height: 16px;
+                            border-radius: 8px;
+                            background: selected ? Theme.accent-2 : Theme.well;
+                            animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component WizardView inherits Rectangle {
+    in property <bool> is-tr: true;
+    in-out property <int> step: 1; // 1=Consent, 2=DNS Goal, 3=Measuring, 4=Done
+    in-out property <int> selected-goal: 0; // 0=Fastest, 1=Adblock, 2=Privacy, 3=Family, 4=Off
+    in property <bool> busy: false;
+    in property <float> progress: 0.0;
+    in property <string> progress-text: "";
+    in property <string> result-headline: "";
+    in property <string> result-summary: "";
+    in property <string> result-error: "";
+    in property <bool> has-hosts-pin-warn: false;
+    in property <string> hosts-pin-warn-text: "";
+
+    callback accept-consent();
+    callback start-install(int);
+    callback open-hosts();
+    callback finish-wizard();
+
+    background: transparent;
+
+    ScrollView {
+        width: 100%;
+        height: 100%;
+
+        VerticalLayout {
+            padding: 28px;
+            spacing: 18px;
+            alignment: start;
+
+            // Header
+            VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: is-tr ? "Kurulum ve Onarım Sihirbazı" : "Setup and Repair Wizard";
+                    color: Theme.text-primary;
+                    font-family: Theme.font-ui;
+                    font-size: 20px;
+                    font-weight: 600;
+                }
+                Text {
+                    text: is-tr
+                        ? "Teknik terimlerle uğraşmadan bağlantına en uygun ayarı otomatik bulup kurar."
+                        : "Automatically measures your line and sets up the best configuration with zero guesswork.";
+                    color: Theme.text-secondary;
+                    font-family: Theme.font-ui;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+            }
+
+            // 4-step indicator bar
+            GhostCard {
+                HorizontalLayout {
+                    padding: 14px;
+                    spacing: 18px;
+                    alignment: space-between;
+
+                    StepDot { num: 1; current: root.step; label: is-tr ? "Onay" : "Consent"; }
+                    StepDot { num: 2; current: root.step; label: is-tr ? "DNS Hedefi" : "DNS Goal"; }
+                    StepDot { num: 3; current: root.step; label: is-tr ? "Otomatik Ölçüm" : "Auto-Measure"; }
+                    StepDot { num: 4; current: root.step; label: is-tr ? "Hazır" : "Ready"; }
+                }
+            }
+
+            // STEP 1: D2 Consent & Transparency
+            if root.step == 1 : GhostCard {
+                VerticalLayout {
+                    padding: 22px;
+                    spacing: 14px;
+
+                    Text {
+                        text: is-tr ? "GhostDPI bilgisayarında tam olarak ne yapar?" : "What exactly does GhostDPI do on your PC?";
+                        color: Theme.text-primary;
+                        font-family: Theme.font-ui;
+                        font-size: 15.5px;
+                        font-weight: 600;
+                    }
+
+                    VerticalLayout {
+                        spacing: 10px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            VerticalLayout {
+                                padding-top: 2px;
+                                alignment: start;
+                                IconCheck {}
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: is-tr
+                                    ? "Program Files\\GhostDPI altına hafif bir Windows arka plan hizmeti ve Microsoft imzalı WinDivert sürücüsü kurar."
+                                    : "Installs a lightweight Windows service under Program Files\\GhostDPI using the Microsoft-signed WinDivert driver.";
+                                color: Theme.text-secondary;
+                                font-family: Theme.font-ui;
+                                font-size: 13px;
+                                wrap: word-wrap;
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            VerticalLayout {
+                                padding-top: 2px;
+                                alignment: start;
+                                IconCheck {}
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: is-tr
+                                    ? "Yalnızca web sitelerine bağlanırken gönderilen ilk paketi düzenler ve gerekirse QUIC trafiğini TCP'ye yönlendirir; indirme hızını düşürmez."
+                                    : "Only adjusts the opening handshake packet of connections and falls back QUIC to TCP when needed; zero bandwidth slowdown.";
+                                color: Theme.text-secondary;
+                                font-family: Theme.font-ui;
+                                font-size: 13px;
+                                wrap: word-wrap;
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            VerticalLayout {
+                                padding-top: 2px;
+                                alignment: start;
+                                IconCheck {}
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: is-tr
+                                    ? "Seçtiğin şifreli DNS (DoH) sağlayıcısını kullanır; ISS DNS engellerini aşar. Yerel ağ ve Tailscale adreslerine dokunmaz."
+                                    : "Routes public DNS lookups over your chosen encrypted DNS (DoH) provider; keeps local LAN and Tailscale names untouched.";
+                                color: Theme.text-secondary;
+                                font-family: Theme.font-ui;
+                                font-size: 13px;
+                                wrap: word-wrap;
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            VerticalLayout {
+                                padding-top: 2px;
+                                alignment: start;
+                                IconCheck {}
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: is-tr
+                                    ? "Hiçbir veri toplamaz, üçüncü parti sunuculara trafik yönlendirmez ve istediğin an tek tıkla kaldırılabilir."
+                                    : "Collects zero telemetry, routes no traffic through VPN servers, and can be uninstalled completely in one click.";
+                                color: Theme.text-secondary;
+                                font-family: Theme.font-ui;
+                                font-size: 13px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    Divider {}
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        PrimaryButton {
+                            label: is-tr ? "Anladım, Devam Et" : "I Understand, Continue";
+                            clicked => { root.accept-consent(); }
+                        }
+                    }
+                }
+            }
+
+            // STEP 2: Beginner DNS Goal Picker (flat top-level options, no nested cards)
+            if root.step == 2 : VerticalLayout {
+                spacing: 10px;
+
+                VerticalLayout {
+                    spacing: 3px;
+                    Text {
+                        text: is-tr ? "Şifreli DNS için neye öncelik veriyorsun?" : "What do you want from Encrypted DNS?";
+                        color: Theme.text-primary;
+                        font-family: Theme.font-ui;
+                        font-size: 15.5px;
+                        font-weight: 600;
+                    }
+                    Text {
+                        text: is-tr
+                            ? "DNS, site adreslerini IP'ye çeviren rehberdir. Emin değilsen ilk seçeneği bırak; istediğin zaman DNS Merkezi'nden 23 sunucu arasında değiştirebilirsin."
+                            : "DNS translates website names to addresses. If unsure, keep the first option; you can switch among 23 providers anytime in DNS Center.";
+                        color: Theme.text-secondary;
+                        font-family: Theme.font-ui;
+                        font-size: 12.5px;
+                        wrap: word-wrap;
+                    }
+                }
+
+                GoalOption {
+                    title: is-tr ? "En Hızlı Bağlantı (Otomatik Hız Testi)" : "Fastest Connection (Auto Speed Test)";
+                    tag: is-tr ? "Önerilen" : "Recommended";
+                    desc: is-tr ? "Google, Cloudflare, AdGuard ve Quad9 sunucularını anlık test eder; en düşük gecikmeli olanı seçer."
+                                : "Measures Google, Cloudflare, AdGuard, and Quad9 live and picks the lowest-latency provider.";
+                    selected: root.selected-goal == 0;
+                    clicked => { root.selected-goal = 0; }
+                }
+
+                GoalOption {
+                    title: is-tr ? "Reklamsız İnternet (AdGuard)" : "Ad-Free Browsing (AdGuard)";
+                    desc: is-tr ? "Web sitelerindeki ve uygulamalardaki reklamları ve izleyicileri DNS seviyesinde engeller."
+                                : "Blocks ads and trackers across browsers and apps at the DNS level.";
+                    selected: root.selected-goal == 1;
+                    clicked => { root.selected-goal = 1; }
+                }
+
+                GoalOption {
+                    title: is-tr ? "Yüksek Gizlilik ve Zararlı Koruması (Quad9)" : "High Privacy & Malware Protection (Quad9)";
+                    desc: is-tr ? "İsviçre gizlilik yasalarına tabi, kimlik avı ve zararlı siteleri otomatik durduran DNS."
+                                : "Swiss privacy-first DNS blocking phishing and malware domains automatically.";
+                    selected: root.selected-goal == 2;
+                    clicked => { root.selected-goal = 2; }
+                }
+
+                GoalOption {
+                    title: is-tr ? "Aile Koruması (Cloudflare Aile)" : "Family Protection (Cloudflare Family)";
+                    desc: is-tr ? "Zararlı yazılımları ve yetişkin içerikli siteleri tüm cihazda filtreler."
+                                : "Filters malware and adult content automatically across the whole PC.";
+                    selected: root.selected-goal == 3;
+                    clicked => { root.selected-goal = 3; }
+                }
+
+                GoalOption {
+                    title: is-tr ? "Şifreli DNS Kapalı (Sadece DPI)" : "Encrypted DNS Off (DPI Only)";
+                    desc: is-tr ? "Kendi özel DNS veya kurumsal ağ ayarını kullanıyorsan yalnızca DPI korumasını aç."
+                                : "Keep your existing system DNS untouched and run DPI bypass only.";
+                    selected: root.selected-goal == 4;
+                    clicked => { root.selected-goal = 4; }
+                }
+
+                HorizontalLayout {
+                    padding-top: 4px;
+                    spacing: 10px;
+                    alignment: start;
+
+                    SecondaryButton {
+                        label: is-tr ? "Geri" : "Back";
+                        clicked => { root.step = 1; }
+                    }
+
+                    PrimaryButton {
+                        label: is-tr ? "Ölçümü ve Kurulumu Başlat" : "Start Measuring & Install";
+                        enabled: !root.busy;
+                        clicked => { root.start-install(root.selected-goal); }
+                    }
+                }
+            }
+
+            // STEP 3: Live Automatic Measurement & Installation
+            if root.step == 3 : GhostCard {
+                accented: true;
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 16px;
+
+                    Text {
+                        text: is-tr ? "Bağlantın ölçülüyor ve hizmet kuruluyor..." : "Measuring your connection and installing service...";
+                        color: Theme.text-primary;
+                        font-family: Theme.font-ui;
+                        font-size: 16px;
+                        font-weight: 600;
+                    }
+
+                    Text {
+                        text: root.progress-text != "" ? root.progress-text
+                            : (is-tr ? "Hazırlanıyor..." : "Preparing...");
+                        color: Theme.text-secondary;
+                        font-family: Theme.font-ui;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+
+                    // Smooth progress bar
+                    Rectangle {
+                        height: 8px;
+                        border-radius: 4px;
+                        background: Theme.well;
+                        clip: true;
+
+                        Rectangle {
+                            x: 0px;
+                            y: 0px;
+                            height: 100%;
+                            width: parent.width * Math.max(0.04, Math.min(1.0, root.progress));
+                            border-radius: 4px;
+                            background: Theme.accent-gradient;
+                            animate width { duration: 180ms; easing: ease-out; }
+                        }
+                    }
+
+                    Text {
+                        text: is-tr
+                            ? "Bu işlem genellikle 5 ile 25 saniye sürer. İnternet hattın engelli değilse Doğrudan mod seçilerek bağlantılarına hiç dokunulmaz."
+                            : "This typically takes 5 to 25 seconds. On lines without DPI blocks, Direct mode is chosen automatically.";
+                        color: Theme.text-muted;
+                        font-family: Theme.font-ui;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            // STEP 4: Completion or Error
+            if root.step == 4 : GhostCard {
+                accented: root.result-error == "";
+                card-border: root.result-error != "" ? Theme.danger-ring : Theme.border-soft;
+
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 14px;
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+
+                        VerticalLayout {
+                            alignment: center;
+                            if root.result-error == "" : IconCheck {}
+                            if root.result-error != "" : IconAlert { stroke-color: Theme.danger; }
+                        }
+
+                        Text {
+                            horizontal-stretch: 1;
+                            text: root.result-error != ""
+                                ? (is-tr ? "Kurulum tamamlanamadı." : "Setup could not finish.")
+                                : (root.result-headline != "" ? root.result-headline : (is-tr ? "Hazırsın! GhostDPI çalışıyor." : "All set! GhostDPI is running."));
+                            color: root.result-error != "" ? Theme.danger : Theme.text-primary;
+                            font-family: Theme.font-ui;
+                            font-size: 17px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    Text {
+                        text: root.result-error != "" ? root.result-error : root.result-summary;
+                        color: Theme.text-secondary;
+                        font-family: Theme.font-ui;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+
+                    if root.has-hosts-pin-warn : Rectangle {
+                        border-radius: Theme.r-inner;
+                        background: Theme.warning-ring;
+
+                        VerticalLayout {
+                            padding: 1px;
+                            Rectangle {
+                                border-radius: Theme.r-inner - 1px;
+                                background: Theme.warning-bg;
+
+                                HorizontalLayout {
+                                    padding: 12px;
+                                    spacing: 12px;
+                                    alignment: space-between;
+
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: root.hosts-pin-warn-text;
+                                        color: Theme.warning;
+                                        font-family: Theme.font-ui;
+                                        font-size: 12px;
+                                        vertical-alignment: center;
+                                        wrap: word-wrap;
+                                    }
+
+                                    VerticalLayout {
+                                        alignment: center;
+                                        SecondaryButton {
+                                            label: is-tr ? "Hosts Aç" : "Open Hosts";
+                                            compact: true;
+                                            clicked => { root.open-hosts(); }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.result-error == "" : Text {
+                        text: is-tr
+                            ? "Bu pencereyi şimdi kapatabilirsin; GhostDPI arka planda çalışmaya devam eder ve bilgisayar açıldığında otomatik başlar."
+                            : "You can close this window now; GhostDPI keeps running in the background and starts automatically with Windows.";
+                        color: Theme.positive;
+                        font-family: Theme.font-ui;
+                        font-size: 12.5px;
+                        wrap: word-wrap;
+                    }
+
+                    Divider {}
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+
+                        if root.result-error != "" : PrimaryButton {
+                            label: is-tr ? "Tekrar Dene" : "Try Again";
+                            clicked => { root.step = 2; }
+                        }
+
+                        PrimaryButton {
+                            label: is-tr ? "Genel Bakışa Dön" : "Go To Overview";
+                            clicked => { root.finish-wizard(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

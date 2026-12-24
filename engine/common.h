@@ -11,7 +11,7 @@
 #include "windivert.h"
 #include "hostlist.h"
 
-#define GHOSTDPI_VERSION "1.5.5"
+#define GHOSTDPI_VERSION "2.0.0"
 #define GHOSTDPI_SERVICE L"GhostDPI"
 
 /* Byte order helpers (network <-> host); avoids pulling in Winsock. */
@@ -24,14 +24,20 @@ typedef struct {
     int reverse;       /* send the second part first */
     int fake_badsum;   /* decoy request with a broken TCP checksum */
     int fake_badseq;   /* decoy request with a sequence number in the past */
+    int fake_md5sig;   /* decoy request carrying an unnegotiated TCP MD5 option */
     int fake_ttl;      /* TTL of decoys; 0 = keep the original */
     int fake_repeat;   /* how many times each decoy is sent */
+    int split_multi;   /* 3-part ClientHello/request split (0 sequence drift) */
+    int http_hostcase; /* mutate plain HTTP Host: -> hOsT: in place */
     int tls;           /* handle TLS ClientHellos on port 443 */
     int http;          /* also handle plain HTTP requests on port 80 */
     int block_quic;    /* drop outgoing QUIC Initial packets (UDP 443) */
     int dns;           /* answer DNS queries over DNS-over-HTTPS */
     int verbose;       /* print what the engine does */
+    const char *fake_sni;      /* optional custom decoy SNI/Host (default: www.w3.org) */
     const char *dns_profile;   /* DoH server profile ("cloudflare", "standard", ...) */
+    const char *dns_url;       /* optional custom DoH HTTPS URL */
+    const char *dns_bootstrap; /* optional IPv4 bootstrap address for DoH hostname */
     const char *exclude_file;  /* domains skipped by DPI desync */
     const char *include_file;  /* if set, only these domains get DPI desync */
     const char *log_file;      /* optional error/lifecycle log file */
@@ -60,6 +66,7 @@ int  engine_quic_active(void);
 void engine_on_resume(void);
 UINT build_segment(UINT8 *out, UINT cap, const UINT8 *pkt, UINT hdr_len, UINT tcp_off,
                    const UINT8 *payload, UINT plen, UINT32 seq_off,
-                   int ttl, int badseq);
+                   int ttl, int badseq, int md5sig);
+int  fake_sni_valid(const char *s);
 void break_checksum(PWINDIVERT_TCPHDR tcp);
 int  decoy_ttl(int configured, int hops);

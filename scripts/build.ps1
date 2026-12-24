@@ -1,10 +1,11 @@
-# Builds bin\ghostdpi-engine.exe with the Visual Studio C compiler, runs its self-test and
-# writes the SHA-256 of every file in bin\ into app\panel.ps1 (the panel refuses files
-# that do not match).
+# Builds bin\ghostdpi-engine.exe (MSVC x64 /W4 /sdl /guard:cf), runs its self-test, updates
+# SHA-256 hashes in crates\ghostdpi-core\src\config.rs, runs Rust tests, and builds
+# bin\GhostDPI.exe (pure CPU Slint v1.19+ with +crt-static, zero WebView2/PowerShell).
 # Copyright (c) 2026 Artapa.
 #
-# -Define NAME -Out path.exe  builds a comparison copy elsewhere (no self-test, no hashes).
-param([switch]$NoTest, [string]$Define, [string]$Out)
+# -Define NAME -Out path.exe  builds a comparison copy of the C engine elsewhere (no hashes/UI).
+# -EngineOnly                 builds and verifies the C engine only (skips Rust UI build).
+param([switch]$NoTest, [switch]$EngineOnly, [string]$Define, [string]$Out)
 
 $ErrorActionPreference = 'Stop'
 $root   = Split-Path $PSScriptRoot -Parent
@@ -39,27 +40,43 @@ $ErrorActionPreference = 'Continue'
 & cmd.exe /d /c "$cmd 2>&1"
 $code = $LASTEXITCODE
 $ErrorActionPreference = 'Stop'
-if ($code -ne 0) { throw "Build failed ($code)." }
+if ($code -ne 0) { throw "Engine build failed ($code)." }
 Write-Host "Built $exe"
 if ($Out) { return }
 
 if (-not $NoTest) {
     & (Join-Path $bin 'ghostdpi-engine.exe') --self-test
-    if ($LASTEXITCODE -ne 0) { throw 'Self-test failed.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Engine self-test failed.' }
 }
 
-# Record the engine hashes in the panel.
-$panel = Join-Path $root 'app\panel.ps1'
-if (Test-Path $panel) {
-    $lines = foreach ($f in 'ghostdpi-engine.exe', 'WinDivert.dll', 'WinDivert64.sys') {
+# Record verified engine SHA-256 hashes in crates\ghostdpi-core\src\config.rs.
+$coreCfg = Join-Path $root 'crates\ghostdpi-core\src\config.rs'
+if (Test-Path $coreCfg) {
+    $entries = foreach ($f in 'ghostdpi-engine.exe', 'WinDivert.dll', 'WinDivert64.sys') {
         $h = (Get-FileHash (Join-Path $bin $f) -Algorithm SHA256).Hash.ToLower()
-        "    {0} = '{1}'" -f "'$f'".PadRight(21), $h
+        "    (`r`n        `"$f`",`r`n        `"$h`",`r`n    ),"
     }
-    $text  = [IO.File]::ReadAllText($panel)
-    $block = "# BEGIN ENGINE HASHES`r`n`$EngineFiles = [ordered]@{`r`n" + ($lines -join "`r`n") + "`r`n}`r`n# END ENGINE HASHES"
-    $new   = [regex]::Replace($text, '(?s)# BEGIN ENGINE HASHES.*?# END ENGINE HASHES', { param($m) $block })
+    $text  = [IO.File]::ReadAllText($coreCfg)
+    $block = "// BEGIN ENGINE HASHES`r`npub const ENGINE_FILES: &[(&str, &str)] = &[`r`n" + ($entries -join "`r`n") + "`r`n];`r`n// END ENGINE HASHES"
+    $new   = [regex]::Replace($text, '(?s)// BEGIN ENGINE HASHES.*?// END ENGINE HASHES', { param($m) $block })
     if ($new -ne $text) {
-        [IO.File]::WriteAllText($panel, $new, (New-Object Text.UTF8Encoding $true))
-        Write-Host 'Engine hashes updated in app\panel.ps1'
+        [IO.File]::WriteAllText($coreCfg, $new, (New-Object Text.UTF8Encoding $false))
+        Write-Host 'Engine hashes updated in crates\ghostdpi-core\src\config.rs'
     }
+}
+
+if ($EngineOnly) { return }
+
+Push-Location $root
+try {
+    if (-not $NoTest) {
+        & cargo test --workspace
+        if ($LASTEXITCODE -ne 0) { throw "Rust test suite failed ($LASTEXITCODE)." }
+    }
+    & cargo build --release -p ghostdpi-ui
+    if ($LASTEXITCODE -ne 0) { throw "Desktop UI release build failed ($LASTEXITCODE)." }
+    Copy-Item -LiteralPath (Join-Path $root 'target\release\GhostDPI.exe') -Destination (Join-Path $bin 'GhostDPI.exe') -Force
+    Write-Host ("Built " + (Join-Path $bin 'GhostDPI.exe'))
+} finally {
+    Pop-Location
 }
