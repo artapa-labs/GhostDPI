@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GhostDPI</string>
+    <string name="notif_channel_name">GhostDPI Protection</string>
+    <string name="notif_channel_desc">Keeps local DPI bypass and encrypted DNS active in the background.</string>
+    <string name="notif_active_title">GhostDPI is active</string>
+    <string name="notif_active_body">Local DPI and encrypted DNS protection is running.</string>
+    <string name="notif_stop">Stop</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GhostDPI</string>
+    <string name="notif_channel_name">GhostDPI Koruması</string>
+    <string name="notif_channel_desc">Yerel DPI koruması ve şifreli DNS bağlantısını arka planda açık tutar.</string>
+    <string name="notif_active_title">GhostDPI etkin</string>
+    <string name="notif_active_body">Yerel DPI ve şifreli DNS koruması arka planda çalışıyor.</string>
+    <string name="notif_stop">Durdur</string>
+</resources>

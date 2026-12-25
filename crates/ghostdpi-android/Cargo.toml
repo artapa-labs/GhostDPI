@@ -1,0 +1,35 @@
+[workspace]
+
+[package]
+name = "ghostdpi-android"
+version = "1.0.0"
+edition = "2024"
+authors = ["Artapa"]
+repository = "https://github.com/artapa-labs/GhostDPI"
+license = "MIT"
+description = "Android non-root DPI bypass and encrypted DoH SOCKS5 core for GhostDPI."
+
+[lib]
+name = "ghostdpi_android"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["rt", "rt-multi-thread", "net", "io-util", "time", "sync", "macros"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+webpki-roots = "1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -11,12 +11,13 @@ renderer) with **zero PowerShell**, **zero WebView2 / Microsoft Edge**, and **ze
 dependencies**. Opening the interface takes ~50 ms at ~7 MB private RAM; closing the window drops
 UI memory to **0 MB** while the C11 background engine stays running at ~5–10 MB RAM and ~0% CPU.
 
-© 2026 Artapa. Source code and the C11 engine (`engine/`, `crates/ghostdpi-core/`) are licensed
-under the **MIT License** (`LICENSE`). Compiled `GhostDPI.exe` GUI binaries are distributed under
-**GNU GPLv3** (`licenses/LICENSE-gpl-3.0.txt`) alongside the
+© 2026 Artapa. Source code (`engine/`, `crates/ghostdpi-core/`, `crates/ghostdpi-android/`,
+`android/`) is licensed under the **MIT License** (`LICENSE`). Compiled Windows `GhostDPI.exe` GUI
+binaries are distributed under **GNU GPLv3** (`licenses/LICENSE-gpl-3.0.txt`) alongside the
 [WinDivert](https://github.com/basil00/WinDivert) packet driver (**LGPL-3.0**,
-`licenses/LICENSE-windivert.txt`) and the [Onest](https://github.com/simpals/onest) typeface
-(**SIL OFL 1.1**, `licenses/LICENSE-onest.txt`).
+`licenses/LICENSE-windivert.txt`), [hev-socks5-tunnel](https://github.com/heiher/hev-socks5-tunnel)
+(**MIT**, `licenses/LICENSE-hev-socks5-tunnel.txt`), and the
+[Onest](https://github.com/simpals/onest) typeface (**SIL OFL 1.1**, `licenses/LICENSE-onest.txt`).
 
 ## Requirements
 - Windows 10 or 11 (64-bit), including stripped builds with Edge/WebView2 removed (AtlasOS, ReviOS,
@@ -113,24 +114,38 @@ unsigned binaries.
 - Do not disable Microsoft Defender or Smart App Control, and do not add exclusions. Report a false
   positive at https://www.microsoft.com/wdsi/filesubmission and open an issue here.
 
+## Mobile (Android & iOS)
+- **Android (native app, Android 8.0+ / API 26+):** Native Kotlin + Jetpack Compose app paired with
+  an isolated `:vpn` background `VpnService` (`crates/ghostdpi-android/` Rust core + MIT
+  `hev-socks5-tunnel` TUN layer). Runs completely locally with no remote VPN server, drops UI
+  memory to **0 MB** when swiped closed, includes all 23 verified DoH providers + Custom DoH + live
+  Speed Race, per-app split tunneling, Quick Settings tile, Android Private DNS conflict detection,
+  and a background survival guide. Distributed free via GitHub Releases (`android-v*` tags) and
+  Obtainium.
+- **iOS (iPhone / iPad):** Local zero-server profiles (`sing-box` local `tls_fragment` + zero-app
+  Apple `.mobileconfig` encrypted DNS) are generated on
+  [ghostdpi.artapa.com/#iphone](https://ghostdpi.artapa.com/#iphone).
+
 ## Folder layout
 
 ```
 GhostDPI/
-├── bin/                   # Compiled GhostDPI.exe, ghostdpi-engine.exe, and signed WinDivert driver
+├── android/               # Native Kotlin + Jetpack Compose Android app (isolated :vpn process)
+├── bin/                   # Compiled Windows GhostDPI.exe, ghostdpi-engine.exe, and signed WinDivert driver
 ├── crates/
 │   ├── ghostdpi-core/     # MIT Rust core: state, DNS catalog, Schannel probes, SCM, diagnostics, updater
-│   └── ghostdpi-ui/       # GPLv3 Slint v1.19+ pure-CPU desktop UI and native Win32 system tray
+│   ├── ghostdpi-ui/       # GPLv3 Slint v1.19+ pure-CPU desktop UI and native Win32 system tray
+│   └── ghostdpi-android/  # MIT Rust Android DPI/DoH SOCKS5 engine (arm64-v8a, armeabi-v7a, x86_64)
 ├── engine/                # MIT C11 WinDivert packet & DoH engine source code
 ├── assets/                # Brand mark (logo.svg/png), setup art, and Onest SIL OFL 1.1 fonts
 ├── app/                   # Application icon (ghostdpi.ico)
-├── licenses/              # Third-party and binary licenses (WinDivert LGPL-3.0, Onest OFL, GPL-3.0)
-├── scripts/               # Build, Inno Setup 7 packaging, and logo scripts
+├── licenses/              # Third-party and binary licenses (WinDivert, hev-socks5-tunnel, Onest, GPL-3.0)
+├── scripts/               # Windows & Android build, packaging, signing, and logo scripts
 └── vendor/                # WinDivert SDK headers
 ```
 
 ## Building and packaging
-Install Visual Studio C++ Build Tools (x64), Rust (`cargo`), and Inno Setup 7, then run:
+**Windows:** install Visual Studio C++ Build Tools (x64), Rust (`cargo`), and Inno Setup 7, then run:
 - `scripts\build.ps1` — compiles `bin\ghostdpi-engine.exe` (`/W4 /sdl /guard:cf`), runs its
   99-check `--self-test`, updates engine SHA-256 hashes in `crates\ghostdpi-core\src\config.rs`,
   runs `cargo test --workspace`, and builds `bin\GhostDPI.exe` (`+crt-static`, pure CPU Slint).
@@ -138,3 +153,12 @@ Install Visual Studio C++ Build Tools (x64), Rust (`cargo`), and Inno Setup 7, t
   and setup encoding, then produces `dist\GhostDPI-<version>-win64.zip`,
   `dist\GhostDPI-Setup-<version>.exe`, and `.sha256` files for both.
 - `scripts\make-logo.ps1` — redraws `app\ghostdpi.ico` and setup images from `assets\logo.svg`.
+
+**Android:** install JDK 21, Android SDK 36 + NDK 28.2.13676358, Rust Android targets, and
+`cargo-ndk`, then run:
+- `scripts\build-android.ps1 -BuildType release` — runs Rust & JUnit tests, cross-compiles
+  `libghostdpi_android.so` and `libhev-socks5-tunnel.so` for 3 ABIs with 16 KB page alignment, and
+  assembles the R8-minified APK.
+- `scripts\sign-android.ps1` — aligns (`zipalign -P 16 4`), signs interactively with your local
+  release keystore (`apksigner`), verifies the signature, and writes `dist\GhostDPI-Android-<ver>.apk`
+  plus `.sha256`.
