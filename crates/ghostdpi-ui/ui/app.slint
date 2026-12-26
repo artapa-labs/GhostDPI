@@ -1,6 +1,6 @@
 import { Theme, DnsItemData, StrategyItemData, DiagCardData } from "theme.slint";
 export { Theme }
-import { ScalableIcon, GhostLogoMark } from "icons.slint";
+import { ScalableIcon, GhostLogoMark, ArtapaLogoMark } from "icons.slint";
 import { Divider, GlassIconButton, PulsingDot } from "components.slint";
 import { OverviewView } from "views/overview.slint";
 import { WizardView } from "views/wizard.slint";
@@ -51,12 +51,11 @@ component NavRailItem inherits Rectangle {
 
         Rectangle {
             border-radius: 12px;
-            background: active ? #0E1C16EB
+            background: active ? #0E1C16
                 : ta.pressed ? Theme.glass-btn-pressed
                 : ta.has-hover ? #FFFFFF0D
                 : transparent;
             clip: true;
-            animate background { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
 
             // Soft full-height top glass dome sheen (zero internal cut line)
             if root.active || ta.has-hover : Rectangle {
@@ -109,7 +108,7 @@ component NavRailItem inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
-    title: "GhostDPI 2.0.0";
+    title: "GhostDPI 2.0.1";
     default-font-family: "Onest";
     preferred-width: 1080px;
     preferred-height: 700px;
@@ -203,6 +202,7 @@ export component AppWindow inherits Window {
     callback open-wizard();
     callback toggle-service();
     callback elevate-now();
+    callback open-brand-site();
     callback open-mobile-guide();
     callback wizard-accept-consent();
     callback wizard-start-install(int);
@@ -259,16 +259,19 @@ export component AppWindow inherits Window {
                 spacing: 6px;
 
                 // Brand lockup featuring the 100% vector iOS Liquid-Glass GhostDPI App Icon
-                // (even-to-even 40px -> 42px inside 44x44px guarantees zero rest blur or last-frame snap!)
+                // and full Artapa vector logo; clicking opens https://ghostdpi.artapa.com.
                 brand-box := Rectangle {
-                    height: 54px;
+                    height: 56px;
                     border-radius: 14px;
-                    background: brand-ta.has-hover ? #FFFFFF08 : transparent;
+                    background: brand-ta.has-hover ? #FFFFFF0A : transparent;
+                    border-width: 1px;
+                    border-color: brand-ta.has-hover ? #34D39930 : transparent;
                     animate background { duration: 150ms; easing: ease-out; }
+                    animate border-color { duration: 150ms; easing: ease-out; }
 
                     brand-ta := TouchArea {
                         mouse-cursor: pointer;
-                        clicked => { root.active-tab = 0; }
+                        clicked => { root.open-brand-site(); }
                     }
 
                     HorizontalLayout {
@@ -296,20 +299,44 @@ export component AppWindow inherits Window {
                         }
 
                         VerticalLayout {
-                            spacing: 1px;
+                            spacing: 3px;
                             alignment: center;
-                            Text {
-                                text: "GhostDPI";
-                                color: Theme.text-key;
-                                font-family: Theme.font-ui;
-                                font-size: 16px;
-                                font-weight: 600;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: start;
+                                Text {
+                                    text: "GhostDPI";
+                                    color: Theme.text-key;
+                                    font-family: Theme.font-ui;
+                                    font-size: 16px;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    text: "v2.0.1";
+                                    color: Theme.text-muted;
+                                    font-family: Theme.font-ui;
+                                    font-size: 10.5px;
+                                    vertical-alignment: center;
+                                }
                             }
-                            Text {
-                                text: "by Artapa · v2.0.0";
-                                color: Theme.text-muted;
-                                font-family: Theme.font-ui;
-                                font-size: 11px;
+                            HorizontalLayout {
+                                spacing: 5px;
+                                alignment: start;
+                                Text {
+                                    text: "by";
+                                    color: Theme.text-muted;
+                                    font-family: Theme.font-ui;
+                                    font-size: 10.5px;
+                                    vertical-alignment: center;
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    ArtapaLogoMark {
+                                        logo-height: 10px;
+                                        tint: brand-ta.has-hover ? #E5F5EE : #B4C0BB;
+                                    }
+                                }
                             }
                         }
                     }

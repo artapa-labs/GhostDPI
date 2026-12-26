@@ -70,12 +70,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.artapa.ghostdpi.BuildConfig
+import com.artapa.ghostdpi.R
 import com.artapa.ghostdpi.model.AutoTuneReport
 import com.artapa.ghostdpi.model.DnsBenchResult
 import com.artapa.ghostdpi.model.DpiStrategy
@@ -533,6 +535,11 @@ class MainActivity : ComponentActivity() {
             // 3. Floating Artapa translucent top header with progressive frosted fade skirt
             GhostTopBar(
                 isTr = isTr,
+                onOpenBrandSite = {
+                    runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ghostdpi.artapa.com")))
+                    }
+                },
                 onToggleLang = {
                     val next = if (isTr) "en" else "tr"
                     updateConfig(reloadIfRunning = false) { it.copy(lang = next) }
@@ -554,9 +561,17 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun GhostTopBar(
     isTr: Boolean,
+    onOpenBrandSite: () -> Unit,
     onToggleLang: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val brandInteraction = remember { MutableInteractionSource() }
+    val brandPressed by brandInteraction.collectIsPressedAsState()
+    val brandScale by animateFloatAsState(
+        targetValue = if (brandPressed) 0.965f else 1f,
+        animationSpec = tween(100, easing = FastOutSlowInEasing),
+        label = "brandPressScale",
+    )
     val langInteraction = remember { MutableInteractionSource() }
     val langPressed by langInteraction.collectIsPressedAsState()
     val langScale by animateFloatAsState(
@@ -583,30 +598,66 @@ private fun GhostTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 18.dp),
+                .padding(start = 14.dp, end = 18.dp, top = 10.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                GhostLogoMark(size = 34.dp)
+            Row(
+                modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = brandScale
+                        scaleY = brandScale
+                    }
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(
+                        interactionSource = brandInteraction,
+                        indication = null,
+                        onClick = onOpenBrandSite,
+                    )
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GhostLogoMark(size = 36.dp)
                 Spacer(Modifier.width(10.dp))
-                Column {
-                    Text(
-                        text = "GhostDPI",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 17.sp,
-                            lineHeight = 19.sp,
-                        ),
-                        color = GhostColors.TextPrimary,
-                    )
-                    Text(
-                        text = "by Artapa · v${BuildConfig.VERSION_NAME}",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontSize = 11.sp,
-                            lineHeight = 13.sp,
-                        ),
-                        color = GhostColors.TextMuted,
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "GhostDPI",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 17.sp,
+                                lineHeight = 19.sp,
+                            ),
+                            color = GhostColors.TextPrimary,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "v${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                            ),
+                            color = GhostColors.TextMuted,
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "by",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontSize = 10.5.sp,
+                                lineHeight = 12.sp,
+                            ),
+                            color = GhostColors.TextMuted,
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_artapa_logo),
+                            contentDescription = "Artapa",
+                            tint = Color(0xFFB4C0BB),
+                            modifier = Modifier
+                                .height(10.dp)
+                                .width(84.dp),
+                        )
+                    }
                 }
             }
 

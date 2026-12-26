@@ -30,9 +30,8 @@ component StepDot inherits HorizontalLayout {
                 height: 24px;
                 border-radius: 12px;
                 background: num < current ? Theme.accent-2
-                    : num == current ? Theme.accent-soft
+                    : num == current ? #0C2118
                     : Theme.well;
-                animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
 
                 if num < current : IconCheck {
                     x: 5px;

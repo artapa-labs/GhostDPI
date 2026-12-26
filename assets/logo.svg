@@ -2,29 +2,38 @@
   <!-- GhostDPI liquid-glass product mark (Artapa obsidian glass + emerald-to-teal accent):
        canonical white-to-mint shield with split-packet bars, obsidian separation gap (104),
        and emerald-to-teal outer ring (234) inside an iOS-style dark liquid-glass squircle
-       with top-left white and bottom-right emerald specular bezel refraction. -->
+       with curved glass dome sheen, emerald caustic refraction, and white-to-emerald bezel. -->
   <defs>
-    <linearGradient id="tile" gradientUnits="userSpaceOnUse" x1="180" y1="80" x2="820" y2="940">
-      <stop offset="0" stop-color="#171f1b"/>
-      <stop offset="0.52" stop-color="#0c100e"/>
-      <stop offset="1" stop-color="#060807"/>
+    <clipPath id="tileClip">
+      <rect x="16" y="16" width="968" height="968" rx="228"/>
+    </clipPath>
+    <linearGradient id="tile" gradientUnits="userSpaceOnUse" x1="160" y1="60" x2="840" y2="940">
+      <stop offset="0" stop-color="#222d28"/>
+      <stop offset="0.50" stop-color="#0d1210"/>
+      <stop offset="1" stop-color="#050706"/>
     </linearGradient>
-    <linearGradient id="dome" gradientUnits="userSpaceOnUse" x1="220" y1="40" x2="640" y2="520">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.13"/>
-      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.03"/>
+    <linearGradient id="dome" gradientUnits="userSpaceOnUse" x1="140" y1="20" x2="620" y2="520">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.27"/>
+      <stop offset="0.42" stop-color="#ffffff" stop-opacity="0.08"/>
       <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
-    <radialGradient id="backlight" cx="50%" cy="51%" r="42%">
-      <stop offset="0" stop-color="#34d399" stop-opacity="0.26"/>
-      <stop offset="0.55" stop-color="#10b981" stop-opacity="0.08"/>
+    <linearGradient id="caustic" gradientUnits="userSpaceOnUse" x1="980" y1="980" x2="480" y2="480">
+      <stop offset="0" stop-color="#34d399" stop-opacity="0.24"/>
+      <stop offset="0.42" stop-color="#10b981" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#10b981" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="backlight" cx="50%" cy="51%" r="54%">
+      <stop offset="0" stop-color="#34d399" stop-opacity="0.33"/>
+      <stop offset="0.28" stop-color="#34d399" stop-opacity="0.17"/>
+      <stop offset="0.62" stop-color="#10b981" stop-opacity="0.05"/>
       <stop offset="1" stop-color="#10b981" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="bevel" gradientUnits="userSpaceOnUse" x1="90" y1="90" x2="910" y2="910">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.82"/>
-      <stop offset="0.22" stop-color="#a7f3d0" stop-opacity="0.40"/>
-      <stop offset="0.50" stop-color="#ffffff" stop-opacity="0.10"/>
-      <stop offset="0.78" stop-color="#34d399" stop-opacity="0.48"/>
-      <stop offset="1" stop-color="#10b981" stop-opacity="0.78"/>
+    <linearGradient id="bevel" gradientUnits="userSpaceOnUse" x1="80" y1="80" x2="920" y2="920">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.96"/>
+      <stop offset="0.22" stop-color="#a7f3d0" stop-opacity="0.58"/>
+      <stop offset="0.50" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="0.78" stop-color="#34d399" stop-opacity="0.67"/>
+      <stop offset="1" stop-color="#10b981" stop-opacity="0.94"/>
     </linearGradient>
     <linearGradient id="ring" gradientUnits="userSpaceOnUse" x1="200" y1="160" x2="800" y2="840">
       <stop offset="0" stop-color="#6ee7b7"/>
@@ -40,9 +49,12 @@
     <path id="shield" d="M500 205C592 244 680 268 748 282V492C748 644 644 748 500 808C356 748 252 644 252 492V282C320 268 408 244 500 205Z"/>
   </defs>
   <rect x="16" y="16" width="968" height="968" rx="228" fill="url(#tile)"/>
-  <rect x="16" y="16" width="968" height="968" rx="228" fill="url(#dome)"/>
-  <rect x="16" y="16" width="968" height="968" rx="228" fill="url(#backlight)"/>
-  <rect x="26" y="26" width="948" height="948" rx="218" fill="none" stroke="url(#bevel)" stroke-width="20"/>
+  <g clip-path="url(#tileClip)">
+    <path d="M0 0 H1000 V470 C680 310 320 340 0 560 Z" fill="url(#dome)"/>
+    <rect x="16" y="16" width="968" height="968" fill="url(#caustic)"/>
+    <rect x="16" y="16" width="968" height="968" fill="url(#backlight)"/>
+  </g>
+  <rect x="28" y="28" width="944" height="944" rx="216" fill="none" stroke="url(#bevel)" stroke-width="24"/>
   <g transform="translate(500 500) scale(0.90) translate(-500 -500)">
     <use href="#shield" fill="url(#ring)" stroke="url(#ring)" stroke-width="234" stroke-linejoin="round"/>
     <use href="#shield" fill="#0b110e" stroke="#0b110e" stroke-width="104" stroke-linejoin="round"/>

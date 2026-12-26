@@ -5,47 +5,94 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Artapa obsidian liquid-glass tile gradient -->
+    <!-- Artapa obsidian liquid-glass tile base tuned for the 72dp (18..90) visible launcher mask -->
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient
                 android:startX="18"
-                android:startY="8"
+                android:startY="16"
                 android:endX="92"
-                android:endY="102"
+                android:endY="94"
                 android:type="linear">
-                <item android:color="#19221E" android:offset="0.0" />
-                <item android:color="#0C100E" android:offset="0.52" />
-                <item android:color="#060807" android:offset="1.0" />
+                <item android:color="#24302A" android:offset="0.0" />
+                <item android:color="#0D1310" android:offset="0.50" />
+                <item android:color="#050706" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-    <!-- Soft top-left liquid-glass dome highlight -->
-    <path android:pathData="M0,0h108v108h-108z">
+    <!-- Curved top-left liquid-glass dome specular sweep across the visible upper lens -->
+    <path android:pathData="M0,0H108V52Q54,36 0,58Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:startX="14"
-                android:startY="6"
-                android:endX="74"
-                android:endY="66"
+                android:startX="16"
+                android:startY="14"
+                android:endX="66"
+                android:endY="58"
                 android:type="linear">
-                <item android:color="#24FFFFFF" android:offset="0.0" />
-                <item android:color="#08FFFFFF" android:offset="0.48" />
+                <item android:color="#52FFFFFF" android:offset="0.0" />
+                <item android:color="#1CFFFFFF" android:offset="0.45" />
                 <item android:color="#00FFFFFF" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-    <!-- Subtle centered emerald backlight behind the shield -->
+    <!-- Top-left white glass refraction catchlight (visible in both circle and squircle launchers) -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="22"
+                android:centerY="22"
+                android:gradientRadius="32"
+                android:type="radial">
+                <item android:color="#64FFFFFF" android:offset="0.0" />
+                <item android:color="#22A7F3D0" android:offset="0.48" />
+                <item android:color="#00FFFFFF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Bottom-right emerald glass caustic catchlight -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="86"
+                android:centerY="86"
+                android:gradientRadius="34"
+                android:type="radial">
+                <item android:color="#6234D399" android:offset="0.0" />
+                <item android:color="#2210B981" android:offset="0.52" />
+                <item android:color="#0010B981" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Centered emerald backlight glowing behind the GhostDPI shield -->
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient
                 android:centerX="54"
                 android:centerY="55"
-                android:gradientRadius="46"
+                android:gradientRadius="36"
                 android:type="radial">
-                <item android:color="#4234D399" android:offset="0.0" />
-                <item android:color="#1610B981" android:offset="0.55" />
+                <item android:color="#6634D399" android:offset="0.0" />
+                <item android:color="#2210B981" android:offset="0.55" />
                 <item android:color="#0010B981" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Crisp dual-corner specular liquid-glass lens bezel inside the adaptive rim -->
+    <path
+        android:pathData="M54,19.8 A34.2,34.2 0 1,1 53.99,19.8 Z"
+        android:strokeWidth="2.1">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="22"
+                android:startY="22"
+                android:endX="86"
+                android:endY="86"
+                android:type="linear">
+                <item android:color="#E6FFFFFF" android:offset="0.0" />
+                <item android:color="#80A7F3D0" android:offset="0.24" />
+                <item android:color="#22FFFFFF" android:offset="0.50" />
+                <item android:color="#9034D399" android:offset="0.76" />
+                <item android:color="#E010B981" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>

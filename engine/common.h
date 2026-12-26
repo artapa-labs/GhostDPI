@@ -11,7 +11,7 @@
 #include "windivert.h"
 #include "hostlist.h"
 
-#define GHOSTDPI_VERSION "2.0.0"
+#define GHOSTDPI_VERSION "2.0.1"
 #define GHOSTDPI_SERVICE L"GhostDPI"
 
 /* Byte order helpers (network <-> host); avoids pulling in Winsock. */

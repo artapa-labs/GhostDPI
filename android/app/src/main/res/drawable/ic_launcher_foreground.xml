@@ -5,16 +5,16 @@
     android:height="108dp"
     android:viewportWidth="1000"
     android:viewportHeight="1000">
-    <!-- Scaled safely inside the 66% adaptive icon safe zone (matching assets/logo.svg) -->
+    <!-- Bold canonical GhostDPI shield scaled cleanly inside the 66% adaptive icon safe zone -->
     <group
         android:pivotX="500"
         android:pivotY="500"
-        android:scaleX="0.62"
-        android:scaleY="0.62">
+        android:scaleX="0.66"
+        android:scaleY="0.66">
         <!-- Emerald-to-teal outer shield halo ring -->
         <path
             android:pathData="M500,205 C592,244 680,268 748,282 V492 C748,644 644,748 500,808 C356,748 252,644 252,492 V282 C320,268 408,244 500,205 Z"
-            android:strokeWidth="230"
+            android:strokeWidth="234"
             android:strokeLineJoin="round">
             <aapt:attr name="android:strokeColor">
                 <gradient
@@ -23,19 +23,19 @@
                     android:startX="200"
                     android:startY="160"
                     android:type="linear">
-                    <item android:color="#6EE7B7" android:offset="0.0" />
+                    <item android:color="#7CF0C2" android:offset="0.0" />
                     <item android:color="#34D399" android:offset="0.38" />
                     <item android:color="#10B981" android:offset="0.72" />
                     <item android:color="#0D9488" android:offset="1.0" />
                 </gradient>
             </aapt:attr>
         </path>
-        <!-- Obsidian separation gap -->
+        <!-- Obsidian glass separation gap -->
         <path
             android:fillColor="#0B110E"
             android:pathData="M500,205 C592,244 680,268 748,282 V492 C748,644 644,748 500,808 C356,748 252,644 252,492 V282 C320,268 408,244 500,205 Z"
             android:strokeColor="#0B110E"
-            android:strokeWidth="102"
+            android:strokeWidth="104"
             android:strokeLineJoin="round" />
         <!-- White-to-mint inner shield -->
         <path

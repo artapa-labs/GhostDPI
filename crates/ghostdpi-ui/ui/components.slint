@@ -572,12 +572,11 @@ export component FilterChip inherits Rectangle {
 
         Rectangle {
             border-radius: Theme.r-chip - 1px;
-            background: selected ? Theme.accent-soft
+            background: selected ? #0C2118
                 : ta.pressed ? Theme.glass-btn-pressed
                 : ta.has-hover ? Theme.glass-btn-hover
                 : Theme.well;
             clip: true;
-            animate background { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
 
             // Soft full-height top glass dome sheen (zero internal edge)
             Rectangle {

@@ -1423,7 +1423,7 @@ dependencies = [
 
 [[package]]
 name = "ghostdpi-core"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "schannel",
  "serde",
@@ -1434,7 +1434,7 @@ dependencies = [
 
 [[package]]
 name = "ghostdpi-ui"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "ghostdpi-core",
  "slint",

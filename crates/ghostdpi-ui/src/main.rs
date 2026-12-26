@@ -595,6 +595,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
+    // Open GhostDPI website when clicking the top-left brand lockup
+    ui.on_open_brand_site(move || {
+        win_native::open_url("https://ghostdpi.artapa.com");
+    });
+
     // Open Mobile Guide
     ui.on_open_mobile_guide(move || {
         win_native::open_url("https://ghostdpi.artapa.com");

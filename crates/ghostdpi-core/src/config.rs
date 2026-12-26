@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 pub const ENGINE_FILES: &[(&str, &str)] = &[
     (
         "ghostdpi-engine.exe",
-        "a028f07858e960db6fd096ac3be229680421f5ab6b648487f19e892f937ff157",
+        "c303474983f40d5b45070bd5e53c36c17f882225e3cc149483861bc258d770c8",
     ),
     (
         "WinDivert.dll",

@@ -64,33 +64,50 @@ function Draw-Mark([Drawing.Graphics]$G, [float]$Size, [int]$TargetPx = 256) {
     $G.ScaleTransform($Size / 1000, $Size / 1000)
 
     $tileRect = New-RoundRect 16 16 968 968 228
-    $tileBrush = New-Gradient 180 80 820 940 @(@(0, '#171f1b'), @(0.52, '#0c100e'), @(1, '#060807'))
+    $tileBrush = New-Gradient 160 60 840 940 @(@(0, '#222d28'), @(0.50, '#0d1210'), @(1, '#050706'))
     $G.FillPath($tileBrush, $tileRect)
 
-    $domeBrush = New-Gradient 220 40 640 520 @(@(0, '#ffffff', 33), @(0.45, '#ffffff', 8), @(1, '#ffffff', 0))
-    $G.FillPath($domeBrush, $tileRect)
-
     $G.SetClip($tileRect)
+    # Curved top-left liquid-glass dome highlight (unmistakably glossy even at 32-48px)
+    $domePath = New-Object Drawing.Drawing2D.GraphicsPath
+    $domePath.AddLine(0, 0, 1000, 0)
+    $domePath.AddLine(1000, 0, 1000, 470)
+    $domePath.AddBezier(1000, 470, 680, 310, 320, 340, 0, 560)
+    $domePath.CloseFigure()
+    $domeBrush = New-Gradient 140 20 620 520 @(@(0, '#ffffff', 68), @(0.42, '#ffffff', 20), @(1, '#ffffff', 0))
+    $G.FillPath($domeBrush, $domePath)
+
+    # Smooth bottom-right emerald glass caustic refraction (linear gradient -> zero ellipse rim)
+    $causticBrush = New-Gradient 980 980 480 480 @(@(0, '#34d399', 62), @(0.42, '#10b981', 18), @(1, '#10b981', 0))
+    $G.FillPath($causticBrush, $tileRect)
+
+    # Smooth centered emerald backlight behind shield (smooth Gaussian-style stops -> zero hard ring)
     $glowPath = New-Object Drawing.Drawing2D.GraphicsPath
-    $glowPath.AddEllipse(80, 90, 840, 840)
+    $glowPath.AddEllipse(-60, -50, 1120, 1120)
     $pgb = New-Object Drawing.Drawing2D.PathGradientBrush($glowPath)
     $pgb.CenterPoint = New-Object Drawing.PointF(500, 510)
-    $pgb.CenterColor = Get-Color '#34d399' 68
-    $pgb.SurroundColors = @(Get-Color '#10b981' 0)
-    $pgb.FocusScales = New-Object Drawing.PointF(0.12, 0.12)
+    $glowBlend = New-Object Drawing.Drawing2D.ColorBlend(4)
+    $glowBlend.Positions = @([float]0.0, [float]0.38, [float]0.72, [float]1.0)
+    $glowBlend.Colors = @(
+        (Get-Color '#10b981' 0),
+        (Get-Color '#10b981' 12),
+        (Get-Color '#34d399' 44),
+        (Get-Color '#34d399' 84)
+    )
+    $pgb.InterpolationColors = $glowBlend
     $G.FillPath($pgb, $glowPath)
     $G.ResetClip()
 
-    # Optical tuning at small taskbar/titlebar icon sizes keeps the bezel and shield legible.
-    $bevelWidth = if ($TargetPx -le 24) { 34 } elseif ($TargetPx -le 48) { 26 } else { 20 }
+    # Optical tuning at small taskbar/titlebar icon sizes keeps the liquid-glass bezel unmistakable.
+    $bevelWidth = if ($TargetPx -le 24) { 44 } elseif ($TargetPx -le 48) { 36 } else { 24 }
     $bevelInset = 16 + ($bevelWidth / 2)
     $bevelRect  = New-RoundRect $bevelInset $bevelInset (1000 - 2 * $bevelInset) (1000 - 2 * $bevelInset) (228 - ($bevelWidth / 2))
-    $bevelBrush = New-Gradient 90 90 910 910 @(
-        @(0,    '#ffffff', 210),
-        @(0.22, '#a7f3d0', 104),
-        @(0.50, '#ffffff', 26),
-        @(0.78, '#34d399', 124),
-        @(1,    '#10b981', 200)
+    $bevelBrush = New-Gradient 80 80 920 920 @(
+        @(0,    '#ffffff', 245),
+        @(0.22, '#a7f3d0', 148),
+        @(0.50, '#ffffff', 46),
+        @(0.78, '#34d399', 172),
+        @(1,    '#10b981', 240)
     )
     $bevelPen = New-Object Drawing.Pen($bevelBrush, $bevelWidth)
     $G.DrawPath($bevelPen, $bevelRect)
