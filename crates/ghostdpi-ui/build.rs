@@ -1,7 +1,6 @@
 fn main() {
     println!("cargo:rerun-if-changed=ui");
     println!("cargo:rerun-if-changed=../../assets/fonts");
-    println!("cargo:rerun-if-changed=../../assets/logo-256.png");
     println!("cargo:rerun-if-changed=../../app/ghostdpi.ico");
 
     slint_build::compile("ui/app.slint").expect("Slint UI compilation failed");

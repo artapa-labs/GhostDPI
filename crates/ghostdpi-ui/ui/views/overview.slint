@@ -1,7 +1,149 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { GhostCard, PrimaryButton, SecondaryButton, StatusPill, InputWell, Divider } from "../components.slint";
-import { IconPhone } from "../icons.slint";
+import { GhostCard, PrimaryButton, SecondaryButton, StatusPill, InputWell, GlyphTile, PulsingDot } from "../components.slint";
+import { ScalableIcon, HeroShieldEmblem } from "../icons.slint";
+
+// Interactive Artapa liquid-glass stat card for the 4-column telemetry row
+component TelemetryGlassCard inherits GhostCard {
+    in property <int> icon-id: 0;
+    in property <string> label;
+    in property <string> value;
+    in property <bool> mono-value: false;
+    in property <bool> positive-tint: false;
+    in property <bool> warning-tint: false;
+    callback clicked();
+
+    interactive: true;
+    hovered: tile-ta.has-hover;
+    radius: 16px;
+
+    tile-ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    VerticalLayout {
+        padding: 13px;
+        spacing: 9px;
+        alignment: space-between;
+
+        HorizontalLayout {
+            alignment: space-between;
+
+            GlyphTile {
+                icon-id: root.icon-id;
+                accented: !root.warning-tint;
+                icon-color: root.warning-tint ? Theme.warning : Theme.accent-1;
+                hovered: tile-ta.has-hover;
+            }
+
+            VerticalLayout {
+                alignment: start;
+                ScalableIcon {
+                    icon-id: 11;
+                    tint: tile-ta.has-hover ? Theme.text-key : #FFFFFF44;
+                    base-size: 14px;
+                    hover-size: 16px;
+                    hovered: tile-ta.has-hover;
+                }
+            }
+        }
+
+        VerticalLayout {
+            spacing: 3px;
+
+            Text {
+                text: root.label;
+                color: Theme.text-muted;
+                font-family: Theme.font-ui;
+                font-size: 11.5px;
+                font-weight: 500;
+            }
+
+            Text {
+                text: root.value;
+                color: root.warning-tint ? Theme.warning
+                    : root.positive-tint ? Theme.positive
+                    : Theme.text-primary;
+                font-family: root.mono-value ? Theme.font-mono : Theme.font-ui;
+                font-size: root.mono-value ? 12px : 13px;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+// Liquid-glass feedback pill banner (matches StatusPill with breathing dot + soft glass sheen)
+component GlassStatusBanner inherits Rectangle {
+    in property <string> text;
+    in property <int> tone: 0;
+
+    height: 34px;
+    horizontal-stretch: 0;
+    border-radius: 17px;
+    background: tone == 0 ? Theme.pill-positive-glass
+        : tone == 1 ? Theme.pill-warning-glass
+        : Theme.pill-danger-glass;
+    border-width: 1px;
+    border-color: tone == 0 ? #34D39966
+        : tone == 1 ? Theme.warning-ring
+        : Theme.danger-ring;
+    drop-shadow-blur: 14px;
+    drop-shadow-offset-y: 3px;
+    drop-shadow-color: tone == 0 ? #10B9812C : #00000050;
+
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        border-radius: 16px;
+        clip: true;
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: tone == 0 ? Theme.glass-top-sheen-emerald : Theme.glass-top-sheen;
+            opacity: 0.85;
+        }
+
+        if tone == 0 : Rectangle {
+            x: parent.width * 0.24;
+            y: parent.height - 1px;
+            width: parent.width * 0.52;
+            height: 1px;
+            background: Theme.foot-line-emerald;
+            opacity: 0.7;
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 15px;
+        spacing: 7px;
+        alignment: center;
+
+        VerticalLayout {
+            alignment: center;
+            PulsingDot {
+                tone: root.tone;
+                animated: true;
+            }
+        }
+
+        Text {
+            text: root.text;
+            color: tone == 0 ? Theme.positive : Theme.text-key;
+            font-family: Theme.font-ui;
+            font-size: 12px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+    }
+}
 
 export component OverviewView inherits Rectangle {
     in property <bool> is-tr: true;
@@ -24,7 +166,13 @@ export component OverviewView inherits Rectangle {
     callback elevate-now();
     callback run-quick-site-test(string);
     callback open-dns-center();
+    callback open-engine-options();
+    callback open-diagnostics();
+    callback open-logs();
     callback open-mobile-guide();
+
+    property <bool> protection-on: service-running || manual-running;
+    property <int> status-tone: root.protection-on ? 0 : (service-installed ? 2 : 1);
 
     background: transparent;
 
@@ -33,17 +181,21 @@ export component OverviewView inherits Rectangle {
         height: 100%;
 
         VerticalLayout {
-            padding: 28px;
-            spacing: 16px;
+            padding-top: 84px;
+            padding-left: 26px;
+            padding-right: 26px;
+            padding-bottom: 20px;
+            spacing: 12px;
             alignment: start;
 
             // Read-only elevation banner when opened without admin rights
             if !root.is-admin : GhostCard {
+                has-custom-bg: true;
                 card-border: Theme.warning-ring;
                 card-bg: Theme.warning-bg;
 
                 HorizontalLayout {
-                    padding: 14px;
+                    padding: 13px;
                     spacing: 12px;
                     alignment: space-between;
 
@@ -68,6 +220,7 @@ export component OverviewView inherits Rectangle {
                     }
 
                     VerticalLayout {
+                        horizontal-stretch: 0;
                         alignment: center;
                         SecondaryButton {
                             label: is-tr ? "Yönetici Olarak Aç" : "Relaunch As Admin";
@@ -78,118 +231,178 @@ export component OverviewView inherits Rectangle {
                 }
             }
 
-            // Main Protection Status Card (single focal point with restrained emerald radial glow)
-            GhostCard {
-                accented: service-running || manual-running;
-
-                if service-running || manual-running : Rectangle {
-                    x: -80px;
-                    y: -120px;
-                    width: 420px;
-                    height: 300px;
-                    background: Theme.top-glow;
-                }
+            // =====================================================================
+            // Centered Unclipped Glowing Shield Ring with Orbiting Emerald Comet
+            // and 100% Vector Gradient Shield Emblem (Layout A)
+            // Ambient glow is baked seamlessly with IGN dithering in world_map.rs!
+            // =====================================================================
+            Rectangle {
+                background: transparent;
 
                 VerticalLayout {
-                    padding: 24px;
-                    spacing: 18px;
+                    padding-top: 6px;
+                    padding-bottom: 4px;
+                    spacing: 11px;
+                    alignment: center;
 
+                    // Unclipped circular protection button with orbiting emerald rim + crisp vector shield
                     HorizontalLayout {
-                        spacing: 16px;
-                        alignment: start;
+                        alignment: center;
 
-                        // Brand shield mark in obsidian well (uniform 1px border + diagonal sheen)
-                        VerticalLayout {
-                            alignment: center;
-                            Rectangle {
-                                width: 58px;
-                                height: 58px;
-                                border-radius: 16px;
-                                background: Theme.border-soft;
+                        Rectangle {
+                            width: 118px;
+                            height: 118px;
+                            border-radius: 59px;
+                            background: transparent;
+                            border-width: 1px;
+                            border-color: root.protection-on
+                                ? (shield-ta.has-hover ? #34D39952 : #34D39926)
+                                : #FFFFFF14;
+                            animate border-color { duration: 200ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
 
-                                Rectangle {
+                            shield-btn := Rectangle {
+                                x: 10px;
+                                y: 10px;
+                                width: 98px;
+                                height: 98px;
+                                border-radius: 49px;
+                                background: root.protection-on
+                                    ? #091510
+                                    : (shield-ta.has-hover ? Theme.rim-glass-hover-conic : Theme.rim-glass-conic);
+                                drop-shadow-blur: root.protection-on ? (shield-ta.has-hover ? 34px : 24px) : 16px;
+                                drop-shadow-color: root.protection-on
+                                    ? (shield-ta.has-hover ? #34D39976 : #10B98154)
+                                    : #00000080;
+                                animate drop-shadow-blur { duration: 200ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                                animate drop-shadow-color { duration: 200ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+                                // Orbiting emerald rim decoupled from outer drop-shadow node
+                                if root.protection-on : Rectangle {
                                     x: 0px;
                                     y: 0px;
-                                    width: 58px;
-                                    height: 58px;
-                                    border-radius: 16px;
-                                    background: Theme.accent-edge-gradient;
-                                    opacity: (service-running || manual-running) ? 1.0 : 0.0;
-                                    animate opacity { duration: 180ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                                    width: 98px;
+                                    height: 98px;
+                                    border-radius: 49px;
+                                    background: Theme.rim-emerald-orbit;
                                 }
 
-                                Rectangle {
-                                    x: 1px;
-                                    y: 1px;
-                                    width: 56px;
-                                    height: 56px;
-                                    border-radius: 15px;
-                                    background: Theme.stage-base;
+                                // Twin comet hover boost evaluated only while hovered
+                                if root.protection-on && shield-ta.has-hover && !shield-ta.pressed : Rectangle {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: 98px;
+                                    height: 98px;
+                                    border-radius: 49px;
+                                    background: Theme.rim-emerald-orbit-twin;
+                                    opacity: 0.92;
+                                }
 
-                                    Image {
-                                        width: 42px;
-                                        height: 42px;
-                                        x: 7px;
-                                        y: 7px;
-                                        source: @image-url("../../../../assets/logo-256.png");
-                                        image-fit: contain;
+                                // Inner smooth obsidian liquid-glass circle
+                                Rectangle {
+                                    x: 2px;
+                                    y: 2px;
+                                    width: 94px;
+                                    height: 94px;
+                                    border-radius: 47px;
+                                    background: root.protection-on
+                                        ? @radial-gradient(circle, #14382AF2 0%, #091611F5 62%, #060B09FA 100%)
+                                        : @radial-gradient(circle, #1B1E1DF2 0%, #0C0E0DF6 66%, #070909FA 100%);
+
+                                    // Delicate inner emerald backlight right behind the vector shield
+                                    if root.protection-on : Rectangle {
+                                        x: 11px;
+                                        y: 11px;
+                                        width: 72px;
+                                        height: 72px;
+                                        border-radius: 36px;
+                                        background: @radial-gradient(circle, #34D39938 0%, #10B98114 50%, #10B98100 80%);
+                                    }
+
+                                    property <length> emblem-size: shield-ta.pressed ? 54px
+                                        : shield-ta.has-hover ? 62px
+                                        : 58px;
+                                    animate emblem-size { duration: 120ms; easing: ease-out; }
+
+                                    HeroShieldEmblem {
+                                        x: (parent.width - parent.emblem-size) / 2;
+                                        y: (parent.height - parent.emblem-size) / 2;
+                                        emblem-size: parent.emblem-size;
+                                        active: root.protection-on;
+                                    }
+                                }
+
+                                shield-ta := TouchArea {
+                                    enabled: !root.busy;
+                                    mouse-cursor: !root.busy ? pointer : default;
+                                    clicked => {
+                                        if root.service-installed {
+                                            root.toggle-service();
+                                        } else {
+                                            root.open-wizard();
+                                        }
                                     }
                                 }
                             }
                         }
+                    }
 
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            spacing: 6px;
+                    // Status Title + Liquid-Glass Pulsing Pill + Plain-Language Summary
+                    VerticalLayout {
+                        spacing: 7px;
+                        alignment: center;
+
+                        HorizontalLayout {
+                            spacing: 10px;
                             alignment: center;
 
-                            HorizontalLayout {
-                                spacing: 10px;
-                                alignment: start;
-
-                                Text {
-                                    text: service-running
-                                        ? (is-tr ? "Bağlantın korunuyor." : "Your connection is protected.")
-                                        : manual-running
-                                            ? (is-tr ? "Geçici koruma açık." : "Temporary protection is active.")
-                                            : service-installed
-                                                ? (is-tr ? "Koruma durduruldu." : "Protection is paused.")
-                                                : (is-tr ? "GhostDPI henüz kurulmadı." : "GhostDPI is not set up yet.");
-                                    color: Theme.text-primary;
-                                    font-family: Theme.font-ui;
-                                    font-size: 20px;
-                                    font-weight: 600;
-                                    vertical-alignment: center;
-                                }
-
-                                VerticalLayout {
-                                    alignment: center;
-                                    StatusPill {
-                                        label: service-running
-                                            ? (is-tr ? "Hizmet Aktif" : "Service Active")
-                                            : manual-running
-                                                ? (is-tr ? "Geçici Mod" : "Manual Mode")
-                                                : service-installed
-                                                    ? (is-tr ? "Durduruldu" : "Stopped")
-                                                    : (is-tr ? "Kurulmadı" : "Not Installed");
-                                        tone: (service-running || manual-running) ? 0 : service-installed ? 2 : 1;
-                                    }
-                                }
+                            Text {
+                                text: service-running
+                                    ? (is-tr ? "Bağlantın korunuyor." : "Your connection is protected.")
+                                    : manual-running
+                                        ? (is-tr ? "Geçici koruma açık." : "Temporary protection is active.")
+                                        : service-installed
+                                            ? (is-tr ? "Koruma durduruldu." : "Protection is paused.")
+                                            : (is-tr ? "GhostDPI henüz kurulmadı." : "GhostDPI is not set up yet.");
+                                color: Theme.text-key;
+                                font-family: Theme.font-ui;
+                                font-size: 23px;
+                                font-weight: 600;
+                                vertical-alignment: center;
                             }
 
+                            VerticalLayout {
+                                alignment: center;
+                                StatusPill {
+                                    label: service-running
+                                        ? (is-tr ? "Hizmet Aktif" : "Service Active")
+                                        : manual-running
+                                            ? (is-tr ? "Geçici Mod" : "Manual Mode")
+                                            : service-installed
+                                                ? (is-tr ? "Durduruldu" : "Stopped")
+                                                : (is-tr ? "Kurulmadı" : "Not Installed");
+                                    tone: root.status-tone;
+                                    pulse: true;
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            alignment: center;
                             Text {
+                                max-width: 580px;
+                                horizontal-alignment: center;
                                 text: service-running
                                     ? (is-tr
                                         ? "GhostDPI arka planda çalışır; engelli siteleri VPN olmadan ve hızını düşürmeden açar. Bu pencereyi kapatabilirsin."
                                         : "GhostDPI runs in the background, opening blocked sites with no VPN and no slowdown. You can close this window.")
                                     : service-installed
                                         ? (is-tr
-                                            ? "Hizmet kurulu fakat şu an kapalı. Devam etmek için 'Başlat' veya bağlantını yeniden ölçmek için 'Kur / Onar' seç."
-                                            : "The service is installed but paused. Click 'Start' to resume or 'Install / Repair' to re-measure.")
+                                            ? "Hizmet kurulu fakat şu an kapalı. Devam etmek için kalkan simgesine tıkla veya bağlantını yeniden ölç."
+                                            : "The service is installed but paused. Click the shield to resume or run Install / Repair to re-measure.")
                                         : (is-tr
-                                            ? "Tek tıkla bağlantını sessizce ölçer, en hızlı şifreli DNS'i ve doğru yöntemi senin yerine kurar. Teknik bilgi gerekmez."
-                                            : "Measures your network quietly in one click and sets up the fastest encrypted DNS and bypass method automatically.");
-                                color: Theme.text-secondary;
+                                            ? "Tek tıkla bağlantını sessizce ölçer, en hızlı şifreli DNS'i ve doğru yöntemi senin yerine kurar."
+                                            : "Measures your network quietly in one click and sets up the fastest encrypted DNS and bypass method.");
+                                color: Theme.text-sub;
                                 font-family: Theme.font-ui;
                                 font-size: 13px;
                                 wrap: word-wrap;
@@ -197,12 +410,13 @@ export component OverviewView inherits Rectangle {
                         }
                     }
 
-                    // Primary & Secondary actions
+                    // Artapa Liquid-Glass Action Bar
                     HorizontalLayout {
                         spacing: 10px;
-                        alignment: start;
+                        alignment: center;
 
                         PrimaryButton {
+                            icon-id: 1;
                             label: service-installed
                                 ? (is-tr ? "Kur / Onar (Otomatik)" : "Install / Repair (Auto)")
                                 : (is-tr ? "Kolay Kurulumu Başlat" : "Start Guided Setup");
@@ -213,6 +427,7 @@ export component OverviewView inherits Rectangle {
                         if service-installed : VerticalLayout {
                             alignment: center;
                             SecondaryButton {
+                                icon-id: 12;
                                 label: service-running
                                     ? (is-tr ? "Korumayı Durdur" : "Stop Protection")
                                     : (is-tr ? "Korumayı Başlat" : "Start Protection");
@@ -224,6 +439,7 @@ export component OverviewView inherits Rectangle {
                         VerticalLayout {
                             alignment: center;
                             SecondaryButton {
+                                icon-id: 2;
                                 label: is-tr ? "DNS Değiştir" : "Switch DNS";
                                 enabled: !root.busy;
                                 clicked => { root.open-dns-center(); }
@@ -231,235 +447,183 @@ export component OverviewView inherits Rectangle {
                         }
                     }
 
-                    if root.status-banner != "" : Rectangle {
-                        height: 34px;
-                        border-radius: Theme.r-field;
-                        background: Theme.border-soft;
-
-                        HorizontalLayout {
-                            padding: 1px;
-                            Rectangle {
-                                border-radius: Theme.r-field - 1px;
-                                background: Theme.well;
-                                HorizontalLayout {
-                                    padding-left: 11px;
-                                    padding-right: 11px;
-                                    Text {
-                                        text: root.status-banner;
-                                        color: Theme.positive;
-                                        font-family: Theme.font-ui;
-                                        font-size: 12px;
-                                        vertical-alignment: center;
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Divider {}
-
-                    // Live summary strip (flat key-value layout, zero nested cards)
-                    HorizontalLayout {
-                        spacing: 24px;
-
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            spacing: 3px;
-                            Text {
-                                text: is-tr ? "Aktif Yöntem" : "Active Strategy";
-                                color: Theme.text-muted;
-                                font-family: Theme.font-ui;
-                                font-size: 11.5px;
-                                font-weight: 500;
-                            }
-                            Text {
-                                text: root.active-strategy-label;
-                                color: Theme.text-primary;
-                                font-family: Theme.font-ui;
-                                font-size: 12.5px;
-                                font-weight: 600;
-                                wrap: word-wrap;
-                            }
-                        }
-
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            spacing: 3px;
-                            Text {
-                                text: is-tr ? "Şifreli DNS (DoH)" : "Encrypted DNS (DoH)";
-                                color: Theme.text-muted;
-                                font-family: Theme.font-ui;
-                                font-size: 11.5px;
-                                font-weight: 500;
-                            }
-                            Text {
-                                text: root.active-dns-label;
-                                color: Theme.text-primary;
-                                font-family: Theme.font-ui;
-                                font-size: 12.5px;
-                                font-weight: 600;
-                                wrap: word-wrap;
-                            }
-                        }
-
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            spacing: 3px;
-                            Text {
-                                text: is-tr ? "Arka Plan Motoru" : "Background Engine";
-                                color: Theme.text-muted;
-                                font-family: Theme.font-ui;
-                                font-size: 11.5px;
-                                font-weight: 500;
-                            }
-                            Text {
-                                text: root.engine-ram-label;
-                                color: Theme.text-primary;
-                                font-family: Theme.font-mono;
-                                font-size: 12px;
-                                font-weight: 500;
-                                wrap: word-wrap;
-                            }
-                        }
-
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            spacing: 3px;
-                            Text {
-                                text: is-tr ? "QUIC ve Bütünlük" : "QUIC & Integrity";
-                                color: Theme.text-muted;
-                                font-family: Theme.font-ui;
-                                font-size: 11.5px;
-                                font-weight: 500;
-                            }
-                            Text {
-                                text: root.quic-label + (root.files-verified
-                                    ? " · SHA-256 OK"
-                                    : (root.service-installed
-                                        ? (is-tr ? " · v2.0 Hazır" : " · v2.0 Ready")
-                                        : ""));
-                                color: root.files-verified ? Theme.positive : Theme.warning;
-                                font-family: Theme.font-mono;
-                                font-size: 12px;
-                                font-weight: 500;
-                                wrap: word-wrap;
-                            }
+                    if root.status-banner != "" : HorizontalLayout {
+                        alignment: center;
+                        GlassStatusBanner {
+                            text: root.status-banner;
+                            tone: 0;
                         }
                     }
                 }
             }
 
-            // Quick Site Test Bar
-            GhostCard {
-                VerticalLayout {
-                    padding: 20px;
-                    spacing: 12px;
+            // =====================================================================
+            // 4-Column Interactive Liquid-Glass Telemetry Bento Row
+            // (Equal-width columns via preferred-width: 0px + horizontal-stretch: 1)
+            // =====================================================================
+            HorizontalLayout {
+                spacing: 12px;
+
+                TelemetryGlassCard {
+                    preferred-width: 0px;
+                    horizontal-stretch: 1;
+                    icon-id: 7;
+                    label: is-tr ? "Aktif Yöntem" : "Active Strategy";
+                    value: root.active-strategy-label;
+                    clicked => { root.open-engine-options(); }
+                }
+
+                TelemetryGlassCard {
+                    preferred-width: 0px;
+                    horizontal-stretch: 1;
+                    icon-id: 2;
+                    label: is-tr ? "Şifreli DNS (DoH)" : "Encrypted DNS (DoH)";
+                    value: root.active-dns-label;
+                    clicked => { root.open-dns-center(); }
+                }
+
+                TelemetryGlassCard {
+                    preferred-width: 0px;
+                    horizontal-stretch: 1;
+                    icon-id: 8;
+                    label: is-tr ? "Arka Plan Motoru" : "Background Engine";
+                    value: root.engine-ram-label;
+                    mono-value: true;
+                    clicked => { root.open-logs(); }
+                }
+
+                TelemetryGlassCard {
+                    preferred-width: 0px;
+                    horizontal-stretch: 1;
+                    icon-id: 9;
+                    label: is-tr ? "QUIC ve Bütünlük" : "QUIC & Integrity";
+                    value: root.quic-label + (root.files-verified
+                        ? " · SHA-256 OK"
+                        : (root.service-installed
+                            ? (is-tr ? " · v2.0 Hazır" : " · v2.0 Ready")
+                            : ""));
+                    mono-value: true;
+                    positive-tint: root.files-verified;
+                    warning-tint: !root.files-verified;
+                    clicked => { root.open-diagnostics(); }
+                }
+            }
+
+            // =====================================================================
+            // Balanced 2-Column Bottom Utility Row (Site Test + Mobile Companion)
+            // =====================================================================
+            HorizontalLayout {
+                spacing: 12px;
+
+                // Quick Site Test Glass Card (58%)
+                GhostCard {
+                    preferred-width: 0px;
+                    horizontal-stretch: 13;
 
                     VerticalLayout {
-                        spacing: 3px;
-                        Text {
-                            text: is-tr ? "Bir site açılmıyor mu? Hemen kontrol et." : "Site not opening? Check it now.";
-                            color: Theme.text-primary;
-                            font-family: Theme.font-ui;
-                            font-size: 14.5px;
-                            font-weight: 600;
-                        }
-                        Text {
-                            text: is-tr
-                                ? "Adresi yaz; DNS engeli, DPI engeli veya hosts dosyası sabitlemesi olup olmadığını saniyeler içinde söyler."
-                                : "Type a domain to see if it faces a DNS block, DPI block, IP block, or hosts-file pin.";
-                            color: Theme.text-secondary;
-                            font-family: Theme.font-ui;
-                            font-size: 12.5px;
-                            wrap: word-wrap;
-                        }
-                    }
-
-                    HorizontalLayout {
-                        spacing: 10px;
-
-                        InputWell {
-                            horizontal-stretch: 1;
-                            text <=> root.quick-site-input;
-                            mono: true;
-                            placeholder: is-tr ? "ör. example.org veya https://site.com" : "e.g. example.org or https://site.com";
-                            accepted => { root.run-quick-site-test(root.quick-site-input); }
-                        }
-
-                        SecondaryButton {
-                            label: is-tr ? "Siteyi Test Et" : "Test Site";
-                            enabled: !root.busy && root.quick-site-input != "";
-                            clicked => { root.run-quick-site-test(root.quick-site-input); }
-                        }
-                    }
-                }
-            }
-
-            // Mobile Companion Card (iOS verified & Android roadmap)
-            GhostCard {
-                HorizontalLayout {
-                    padding: 18px;
-                    spacing: 14px;
-                    alignment: space-between;
-
-                    HorizontalLayout {
-                        horizontal-stretch: 1;
+                        padding: 18px;
                         spacing: 12px;
-                        alignment: start;
+                        alignment: space-between;
 
                         VerticalLayout {
-                            alignment: center;
-                            Rectangle {
-                                width: 38px;
-                                height: 38px;
-                                border-radius: 10px;
-                                background: Theme.border-soft;
-
-                                Rectangle {
-                                    x: 1px;
-                                    y: 1px;
-                                    width: 36px;
-                                    height: 36px;
-                                    border-radius: 9px;
-                                    background: Theme.well;
-                                    IconPhone {
-                                        x: 9px;
-                                        y: 9px;
-                                        stroke-color: Theme.accent-1;
-                                    }
-                                }
-                            }
-                        }
-
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            alignment: center;
-                            spacing: 3px;
+                            spacing: 4px;
                             Text {
-                                text: is-tr ? "iPhone ve Android için GhostDPI" : "GhostDPI for iPhone and Android";
-                                color: Theme.text-primary;
+                                text: is-tr ? "Bir site açılmıyor mu? Hemen kontrol et." : "Site not opening? Check it now.";
+                                color: Theme.text-key;
                                 font-family: Theme.font-ui;
-                                font-size: 14px;
+                                font-size: 14.5px;
                                 font-weight: 600;
                             }
                             Text {
                                 text: is-tr
-                                    ? "iPhone için ücretsiz ve VPN sunucusuz yerel DPI profili hazır; Android uygulaması yakında yayınlanacak."
-                                    : "Free zero-VPN local DPI profile for iPhone is ready; native Android app is coming soon.";
+                                    ? "Adresi yaz; DNS engeli, DPI engeli veya hosts sabitlemesi olup olmadığını saniyeler içinde söyler."
+                                    : "Type a domain to detect DNS blocks, DPI blocks, IP blocks, or hosts-file pins in seconds.";
                                 color: Theme.text-secondary;
                                 font-family: Theme.font-ui;
-                                font-size: 12.5px;
+                                font-size: 12px;
                                 wrap: word-wrap;
                             }
                         }
+
+                        HorizontalLayout {
+                            spacing: 9px;
+
+                            InputWell {
+                                horizontal-stretch: 1;
+                                text <=> root.quick-site-input;
+                                mono: true;
+                                placeholder: is-tr ? "ör. example.org veya https://site.com" : "e.g. example.org or https://site.com";
+                                accepted => { root.run-quick-site-test(root.quick-site-input); }
+                            }
+
+                            SecondaryButton {
+                                icon-id: 3;
+                                label: is-tr ? "Test Et" : "Test";
+                                enabled: !root.busy && root.quick-site-input != "";
+                                clicked => { root.run-quick-site-test(root.quick-site-input); }
+                            }
+                        }
+                    }
+                }
+
+                // Mobile Companion Glass Card (42%)
+                mob-card := GhostCard {
+                    preferred-width: 0px;
+                    horizontal-stretch: 9;
+                    interactive: true;
+                    hovered: mob-ta.has-hover;
+
+                    mob-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.open-mobile-guide(); }
                     }
 
                     VerticalLayout {
-                        alignment: center;
-                        SecondaryButton {
-                            label: is-tr ? "Mobil Rehberi Aç" : "Open Mobile Guide";
-                            compact: true;
-                            clicked => { root.open-mobile-guide(); }
+                        padding: 18px;
+                        spacing: 12px;
+                        alignment: space-between;
+
+                        HorizontalLayout {
+                            spacing: 12px;
+                            alignment: start;
+
+                            GlyphTile {
+                                icon-id: 5;
+                                accented: true;
+                                hovered: mob-ta.has-hover;
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 3px;
+                                Text {
+                                    text: is-tr ? "iPhone ve Android için GhostDPI" : "GhostDPI for iPhone & Android";
+                                    color: Theme.text-key;
+                                    font-family: Theme.font-ui;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                    wrap: word-wrap;
+                                }
+                                Text {
+                                    text: is-tr
+                                        ? "Ücretsiz Android uygulaması ve iPhone yerel profili ghostdpi.artapa.com üzerinde hazır."
+                                        : "Free native Android app and iPhone local DPI profile are live on ghostdpi.artapa.com.";
+                                    color: Theme.text-secondary;
+                                    font-family: Theme.font-ui;
+                                    font-size: 12px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            alignment: start;
+                            SecondaryButton {
+                                icon-id: 11;
+                                label: is-tr ? "Mobil Rehberi Aç" : "Open Mobile Guide";
+                                compact: true;
+                                clicked => { root.open-mobile-guide(); }
+                            }
                         }
                     }
                 }

@@ -1,14 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
-  <!-- GhostDPI's mark, in the Artapa product-icon family: a white-to-mint shield with split-packet
-       bars, a #181818 gap and an emerald-to-teal ring, on a #181818 tile with 22.5% corners. The
-       ring and the gap are as thick as Ghostify's (Berk's choice "B", 2026-11-30): 65 and 52 units
-       outside the shield's edge, where they were 35 and 23. artapa.com shows the same mark since
-       that day (public/hosts/ghostdpi/favicon.svg). scripts/make-logo.ps1 draws the same geometry
-       into app/ghostdpi.ico and the PNGs in this folder. -->
+  <!-- GhostDPI liquid-glass product mark (Artapa obsidian glass + emerald-to-teal accent):
+       canonical white-to-mint shield with split-packet bars, obsidian separation gap (104),
+       and emerald-to-teal outer ring (234) inside an iOS-style dark liquid-glass squircle
+       with top-left white and bottom-right emerald specular bezel refraction. -->
   <defs>
+    <linearGradient id="tile" gradientUnits="userSpaceOnUse" x1="180" y1="80" x2="820" y2="940">
+      <stop offset="0" stop-color="#171f1b"/>
+      <stop offset="0.52" stop-color="#0c100e"/>
+      <stop offset="1" stop-color="#060807"/>
+    </linearGradient>
+    <linearGradient id="dome" gradientUnits="userSpaceOnUse" x1="220" y1="40" x2="640" y2="520">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.13"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.03"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="backlight" cx="50%" cy="51%" r="42%">
+      <stop offset="0" stop-color="#34d399" stop-opacity="0.26"/>
+      <stop offset="0.55" stop-color="#10b981" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bevel" gradientUnits="userSpaceOnUse" x1="90" y1="90" x2="910" y2="910">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.82"/>
+      <stop offset="0.22" stop-color="#a7f3d0" stop-opacity="0.40"/>
+      <stop offset="0.50" stop-color="#ffffff" stop-opacity="0.10"/>
+      <stop offset="0.78" stop-color="#34d399" stop-opacity="0.48"/>
+      <stop offset="1" stop-color="#10b981" stop-opacity="0.78"/>
+    </linearGradient>
     <linearGradient id="ring" gradientUnits="userSpaceOnUse" x1="200" y1="160" x2="800" y2="840">
-      <stop offset="0" stop-color="#34d399"/>
-      <stop offset="0.5" stop-color="#10b981"/>
+      <stop offset="0" stop-color="#6ee7b7"/>
+      <stop offset="0.38" stop-color="#34d399"/>
+      <stop offset="0.72" stop-color="#10b981"/>
       <stop offset="1" stop-color="#0d9488"/>
     </linearGradient>
     <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="500" y1="205" x2="500" y2="808">
@@ -18,12 +39,17 @@
     </linearGradient>
     <path id="shield" d="M500 205C592 244 680 268 748 282V492C748 644 644 748 500 808C356 748 252 644 252 492V282C320 268 408 244 500 205Z"/>
   </defs>
-  <rect width="1000" height="1000" rx="225" fill="#181818"/>
-  <use href="#shield" fill="url(#ring)" stroke="url(#ring)" stroke-width="234" stroke-linejoin="round"/>
-  <use href="#shield" fill="#181818" stroke="#181818" stroke-width="104" stroke-linejoin="round"/>
-  <use href="#shield" fill="url(#body)"/>
-  <rect x="352" y="424" width="116" height="46" rx="23" fill="#181818"/>
-  <rect x="514" y="424" width="134" height="46" rx="23" fill="#181818"/>
-  <rect x="352" y="514" width="176" height="46" rx="23" fill="#181818"/>
-  <rect x="574" y="514" width="74" height="46" rx="23" fill="#181818"/>
+  <rect x="16" y="16" width="968" height="968" rx="228" fill="url(#tile)"/>
+  <rect x="16" y="16" width="968" height="968" rx="228" fill="url(#dome)"/>
+  <rect x="16" y="16" width="968" height="968" rx="228" fill="url(#backlight)"/>
+  <rect x="26" y="26" width="948" height="948" rx="218" fill="none" stroke="url(#bevel)" stroke-width="20"/>
+  <g transform="translate(500 500) scale(0.90) translate(-500 -500)">
+    <use href="#shield" fill="url(#ring)" stroke="url(#ring)" stroke-width="234" stroke-linejoin="round"/>
+    <use href="#shield" fill="#0b110e" stroke="#0b110e" stroke-width="104" stroke-linejoin="round"/>
+    <use href="#shield" fill="url(#body)"/>
+    <rect x="352" y="424" width="116" height="46" rx="23" fill="#0a130f"/>
+    <rect x="514" y="424" width="134" height="46" rx="23" fill="#0a130f"/>
+    <rect x="352" y="514" width="176" height="46" rx="23" fill="#0a130f"/>
+    <rect x="574" y="514" width="74" height="46" rx="23" fill="#0a130f"/>
+  </g>
 </svg>

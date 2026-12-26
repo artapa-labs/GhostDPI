@@ -3,65 +3,139 @@ import "../../../assets/fonts/Onest-Medium.ttf";
 import "../../../assets/fonts/Onest-SemiBold.ttf";
 
 export global Theme {
-    // Artapa obsidian surfaces (DESIGN.md & tokens.css)
-    // Pre-composited opaque tokens guarantee clean anti-aliased concentric rounded edges
-    // on Slint's CPU software renderer (no double-blended semi-transparent border speckles).
-    out property <color> bg: #060606;
-    out property <color> surface-1: #0D0D0D;
-    out property <color> surface-2: #141414;
-    out property <color> stage-base: #090909;
-    out property <color> glass: #141414;
-    out property <color> glass-hover: #1C1C1C;
-    out property <color> well: #191919;
-    out property <color> well-card: #1E1E1E;
-    out property <color> well-hover: #262626;
-    out property <color> well-pressed: #2F2F2F;
-    out property <color> well-disabled: #111111;
-    out property <color> border-soft: #262626;
-    out property <color> border-subtle: #1D1D1D;
-    out property <color> border-hover: #3D3D3D;
+    // Paced 30 FPS animation clock driven from Rust slint::Timer (zero software-renderer spin loop)
+    in-out property <float> orbit-deg: 35.0;
+    in-out property <float> pulse-phase: 0.78;
+    out property <angle> orbit-angle: root.orbit-deg * 1deg;
+    out property <angle> orbit-angle-twin: Math.mod(root.orbit-deg + 180.0, 360.0) * 1deg;
 
-    // Neutral typography (high contrast on obsidian)
+    // Artapa pure obsidian grounds & translucent liquid-glass layers
+    out property <color> bg: #060606;
+    out property <color> surface-1: #0A0C0BE6;
+    out property <color> surface-2: #0E1110C4;
+    out property <color> stage-base: #070908EB;
+
+    // Liquid glass surfaces (translucent over the dotted world map & ambient emerald glows)
+    out property <color> glass-card: #0D100EC6;
+    out property <color> glass-card-hover: #131815D8;
+    out property <color> glass-card-accent: #0D1813D2;
+    out property <color> glass-float: #090C0BDC;
+    out property <color> glass-sidebar: #080A09E8;
+    out property <color> glass-btn: #141917B8;
+    out property <color> glass-btn-hover: #1E2522D6;
+    out property <color> glass-btn-pressed: #0E1311EB;
+    out property <color> well: #111514C4;
+    out property <color> well-card: #151A18CC;
+    out property <color> well-hover: #1C2320DC;
+    out property <color> well-pressed: #222B27EB;
+    out property <color> well-disabled: #0D100FA0;
+
+    // Glass surface directional sheens (full-height gradients fading cleanly to transparent -> zero clip lines!)
+    out property <brush> glass-card-fill: @linear-gradient(155deg, #161C19CA 0%, #0C0F0EC0 52%, #0F1412C8 100%);
+    out property <brush> glass-card-accent-fill: @linear-gradient(155deg, #13251DD4 0%, #0B1511CC 52%, #0D1B15D4 100%);
+    out property <brush> glass-btn-fill: @linear-gradient(180deg, #1B211EC4 0%, #101413BA 100%);
+    out property <brush> glass-btn-hover-fill: @linear-gradient(180deg, #252E2AD8 0%, #161D1ACF 100%);
+    out property <brush> glass-key-body: @linear-gradient(180deg, #18201C 0%, #0C100E 55%, #090C0B 100%);
+    out property <brush> glass-key-body-hover: @linear-gradient(180deg, #202B26 0%, #101714 55%, #0B110F 100%);
+    out property <brush> glass-key-body-pressed: @linear-gradient(180deg, #0D1411 0%, #080C0A 100%);
+    out property <brush> glass-top-sheen: @linear-gradient(180deg, #FFFFFF12 0%, #FFFFFF05 26%, #FFFFFF00 54%, #FFFFFF00 100%);
+    out property <brush> glass-top-sheen-emerald: @linear-gradient(180deg, #6EE7B714 0%, #10B98105 26%, #10B98100 54%, #10B98100 100%);
+
+    // Liquid-glass badge fills
+    out property <brush> pill-positive-glass: @linear-gradient(180deg, #183227DC 0%, #0B1913D2 100%);
+    out property <brush> pill-warning-glass: @linear-gradient(180deg, #2D2312DC 0%, #171209D2 100%);
+    out property <brush> pill-danger-glass: @linear-gradient(180deg, #2F1515DC 0%, #180B0BD2 100%);
+    out property <brush> pill-neutral-glass: @linear-gradient(180deg, #1B201ED2 0%, #0E1211C8 100%);
+
+    // Crisp hairline borders & subtle centered bottom shimmer
+    out property <color> border-soft: #FFFFFF1C;
+    out property <color> border-subtle: #FFFFFF12;
+    out property <color> border-hover: #FFFFFF36;
+    out property <color> border-accent: #10B9817A;
+    out property <brush> foot-line: @linear-gradient(90deg, #FFFFFF00 0%, #FFFFFF36 50%, #FFFFFF00 100%);
+    out property <brush> foot-line-emerald: @linear-gradient(90deg, #34D39900 0%, #A7F3D082 50%, #34D39900 100%);
+    out property <brush> sidebar-divider: @linear-gradient(180deg, #FFFFFF26 0%, #FFFFFF14 45%, #FFFFFF0A 100%);
+
+    // Animated Artapa orbiting emerald comet rims (smooth 360-deg loop matching effects.css .btn-comet)
+    out property <brush> rim-emerald-orbit: @conic-gradient(
+        from root.orbit-angle,
+        #0D948844 0deg,
+        #10B9814C 105deg,
+        #0D948848 188deg,
+        #10B98190 236deg,
+        #34D399E6 268deg,
+        #A7F3D0FC 288deg,
+        #FFFFFFF6 300deg,
+        #34D399DC 318deg,
+        #10B9816A 342deg,
+        #0D948844 360deg
+    );
+    // Twin comet overlay that fades in smoothly on hover (zero phase jump!)
+    out property <brush> rim-emerald-orbit-twin: @conic-gradient(
+        from root.orbit-angle-twin,
+        #00000000 0deg,
+        #00000000 220deg,
+        #10B98188 258deg,
+        #6EE7B7EE 286deg,
+        #FFFFFFF0 300deg,
+        #34D399C8 318deg,
+        #00000000 352deg,
+        #00000000 360deg
+    );
+    // Static conic glass rims for neutral / paused glass rings
+    out property <brush> rim-glass-conic: @conic-gradient(#FFFFFF18 0deg, #FFFFFF12 58deg, #FFFFFF54 135deg, #FFFFFF1A 195deg, #FFFFFF12 245deg, #FFFFFF68 315deg, #FFFFFF18 360deg);
+    out property <brush> rim-glass-hover-conic: @conic-gradient(#FFFFFF28 0deg, #FFFFFF1C 58deg, #FFFFFF7A 135deg, #FFFFFF2A 195deg, #FFFFFF1C 245deg, #FFFFFF8E 315deg, #FFFFFF28 360deg);
+
+    // Neutral high-contrast typography (Artapa tokens.css)
     out property <color> text-primary: #F5F5F5;
+    out property <color> text-key: #FFFFFF;
+    out property <color> label-soft: #FFFFFFCC;
+    out property <color> text-sub: #C2CBC7;
     out property <color> text-secondary: #A6A6A6;
     out property <color> text-muted: #868686;
     out property <color> text-lead: #7B7B81;
 
-    // GhostDPI emerald-to-teal accent (html[data-host='ghostdpi'])
+    // GhostDPI emerald-to-teal product accent (html[data-host='ghostdpi'])
     out property <color> accent-1: #34D399;
     out property <color> accent-2: #10B981;
     out property <color> accent-3: #0D9488;
+    out property <color> accent-mint: #A7F3D0;
     out property <color> accent-on: #06150F;
-    out property <color> accent-soft: #0C231B;
-    out property <color> accent-ring: #18644B;
+    out property <color> accent-soft: #0C2219D8;
+    out property <color> accent-ring: #10B98188;
     out property <brush> accent-gradient: @linear-gradient(135deg, #34D399 0%, #10B981 50%, #0D9488 100%);
     out property <brush> accent-gradient-hover: @linear-gradient(135deg, #4ADEA8 0%, #16C68C 50%, #10A396 100%);
-    // Natural diagonal glass-edge lighting for uniform 1px accented borders (smooth top-left glow -> soft bottom-right fade)
-    out property <brush> accent-edge-gradient: @linear-gradient(135deg, #34D399 0%, #10B981 38%, #16654B 78%, #1C382E 100%);
-    out property <brush> accent-edge-soft: @linear-gradient(135deg, #279B74 0%, #18644B 48%, #154032 82%, #192B24 100%);
-    out property <brush> top-glow: @radial-gradient(circle, #10B98126 0%, #10B98100 72%);
 
-    // Semantic statuses (opaque pre-composited for crisp concentric borders)
+    // Subtle tile glows (sized with early zero-alpha falloff so radial stops never clip inside tiles)
+    out property <brush> glyph-emerald-glow: @radial-gradient(circle, #34D3992E 0%, #10B98110 38%, #10B98100 66%);
+    out property <brush> glyph-neutral-glow: @radial-gradient(circle, #FFFFFF18 0%, #FFFFFF06 38%, #FFFFFF00 66%);
+    out property <brush> glyph-top-dome: @radial-gradient(circle, #FFFFFF16 0%, #FFFFFF05 36%, #FFFFFF00 64%);
+
+    // Progressive frosted header veil: cohesive 68px header bar melting softly to transparent by 98px
+    out property <brush> header-blur-veil: @linear-gradient(180deg, #060606F4 0%, #060606EB 64%, #060606A8 78%, #06060644 90%, #06060600 100%);
+    out property <brush> header-divider: @linear-gradient(90deg, #FFFFFF00 0%, #FFFFFF14 14%, #FFFFFF14 86%, #FFFFFF00 100%);
+
+    // Semantic statuses (glass-tinted)
     out property <color> positive: #86E3B5;
-    out property <color> positive-bg: #0D221A;
-    out property <color> positive-ring: #2B5E48;
+    out property <color> positive-bg: #0C231AD8;
+    out property <color> positive-ring: #34D39966;
     out property <color> warning: #F4C983;
-    out property <color> warning-bg: #201A10;
-    out property <color> warning-ring: #63512E;
+    out property <color> warning-bg: #221B0FD8;
+    out property <color> warning-ring: #F4C98366;
     out property <color> danger: #FF8585;
-    out property <color> danger-bg: #221212;
-    out property <color> danger-hover: #2E1717;
-    out property <color> danger-pressed: #3A1C1C;
-    out property <color> danger-ring: #662B2B;
+    out property <color> danger-bg: #241111D4;
+    out property <color> danger-hover: #331616E2;
+    out property <color> danger-pressed: #3E1A1AEB;
+    out property <color> danger-ring: #FF5A5A66;
 
-    // Radii
+    // Radii (Artapa DESIGN.md)
     out property <length> r-card: 18px;
     out property <length> r-inner: 12px;
     out property <length> r-btn-key: 14px;
     out property <length> r-btn: 12px;
     out property <length> r-field: 10px;
     out property <length> r-chip: 15px;
-    out property <length> r-pill: 12px;
+    out property <length> r-pill: 999px;
 
     // Font families
     out property <string> font-ui: "Onest";

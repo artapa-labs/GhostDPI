@@ -2,6 +2,7 @@
 
 mod tray;
 mod win_native;
+mod world_map;
 
 use ghostdpi_core::config::{
     State, TURKISH_BANKING_EDEVLET_PACK, is_valid_fake_sni, normalize_hostname,
@@ -531,6 +532,38 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(sub) = start_diag_sub {
         ui.set_diag_sub_tab(sub);
     }
+
+    // Track last physical stage dimensions + active/tab state so the dithered atmospheric backdrop
+    // and halftone world map always render 1:1 at exact physical pixels with zero color banding.
+    let last_map_dims = Arc::new(Mutex::new((0u32, 0u32, 0u32, false, false, false)));
+    fn sync_world_map(app: &AppWindow, cache: &Arc<Mutex<(u32, u32, u32, bool, bool, bool)>>) {
+        let scale = app.window().scale_factor().clamp(1.0, 3.0);
+        let sw = app.get_stage_width();
+        let sh = app.get_stage_height();
+        let (pw, ph) = if sw > 32.0 && sh > 32.0 {
+            ((sw * scale).round() as u32, (sh * scale).round() as u32)
+        } else {
+            ((837.0 * scale).round() as u32, (700.0 * scale).round() as u32)
+        };
+        let protection_on = app.get_service_running() || app.get_manual_running();
+        let is_overview = app.get_active_tab() == 0;
+        let is_admin = app.get_is_admin();
+        let key = (pw, ph, (scale * 100.0).round() as u32, protection_on, is_overview, is_admin);
+        let mut guard = cache.lock().unwrap();
+        if *guard != key {
+            *guard = key;
+            drop(guard);
+            app.set_world_map_image(world_map::render_stage_backdrop(
+                pw,
+                ph,
+                scale,
+                protection_on,
+                is_overview,
+                is_admin,
+            ));
+        }
+    }
+    sync_world_map(&ui, &last_map_dims);
 
     // ---- Callbacks ----
 
@@ -1751,9 +1784,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // First-paint timer: apply #060606 dark titlebar + capture optional headless screenshot/report
+    // Apply #060606 dark titlebar + crisp embedded multi-res .ico immediately on first paint
+    let chrome_timer = slint::Timer::default();
+    let weak_chrome = ui.as_weak();
+    let map_dims_chrome = last_map_dims.clone();
+    chrome_timer.start(
+        slint::TimerMode::SingleShot,
+        std::time::Duration::from_millis(4),
+        move || {
+            win_native::apply_dark_titlebar();
+            if let Some(app) = weak_chrome.upgrade() {
+                sync_world_map(&app, &map_dims_chrome);
+            }
+        },
+    );
+
+    // First-paint timer: capture optional headless screenshot/report after exact 1:1 map & layout settle
     let init_timer = slint::Timer::default();
     let weak_init = ui.as_weak();
+    let map_dims_init = last_map_dims.clone();
     let shot_clone = screenshot_path.clone();
     let rpt_clone = report_path.clone();
     init_timer.start(
@@ -1764,6 +1813,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let cold_ms = start_t.elapsed().as_millis();
             let (priv_mb, ws_mb) = win_native::memory_mb();
             if let Some(app) = weak_init.upgrade() {
+                sync_world_map(&app, &map_dims_init);
                 app.set_ui_ram_label(
                     format!("UI {:.1} MB · {} ms", priv_mb, cold_ms).into(),
                 );
@@ -1817,6 +1867,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         },
     );
+
+    // Paced 30 FPS animation clock for orbiting Artapa emerald rims & pulsing status LEDs,
+    // plus cheap dimension check so resizing keeps the halftone world map 1:1 razor-sharp.
+    let anim_timer = slint::Timer::default();
+    if screenshot_path.is_none() && report_path.is_none() {
+        let weak_anim = ui.as_weak();
+        let map_dims_anim = last_map_dims.clone();
+        let anim_t0 = Instant::now();
+        let mut tick_count: u32 = 0;
+        anim_timer.start(
+            slint::TimerMode::Repeated,
+            std::time::Duration::from_millis(33),
+            move || {
+                if let Some(app) = weak_anim.upgrade() {
+                    if app.window().is_visible() && !app.window().is_minimized() {
+                        let secs = anim_t0.elapsed().as_secs_f32();
+                        let orbit = (secs * 75.0) % 360.0;
+                        let pulse = 0.5 + 0.5 * (secs * (std::f32::consts::TAU / 2.4)).sin();
+                        let theme = app.global::<Theme>();
+                        theme.set_orbit_deg(orbit);
+                        theme.set_pulse_phase(pulse);
+                        tick_count = tick_count.wrapping_add(1);
+                        if tick_count % 3 == 0 {
+                            sync_world_map(&app, &map_dims_anim);
+                        }
+                    }
+                }
+            },
+        );
+    }
 
     if start_diag {
         ui.invoke_run_diagnostics();

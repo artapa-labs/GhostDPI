@@ -1,76 +1,171 @@
 import { Theme } from "theme.slint";
+import { ScalableIcon } from "icons.slint";
 
-// Concentric uniform-1px card with smooth diagonal emerald sheen animation.
-// Always uses integer 1px padding so all 4 edges have identical physical thickness.
-export component GhostCard inherits Rectangle {
-    in property <bool> accented: false;
-    in property <color> card-bg: Theme.surface-2;
-    in property <color> card-border: Theme.border-soft;
-    in property <brush> accent-border: Theme.accent-edge-gradient;
+// Serene breathing LED status dot (smooth 2.4s glow-and-dim loop with soft radial halo).
+export component PulsingDot inherits Rectangle {
+    in property <int> tone: 0; // 0=positive, 1=warning, 2=danger, 3=neutral
+    in property <bool> animated: true;
 
-    background: root.card-border;
-    border-radius: Theme.r-card;
-    animate background { duration: 180ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    width: 12px;
+    height: 12px;
+    background: transparent;
 
-    Rectangle {
+    // Soft breathing radial aura
+    if root.animated : Rectangle {
         x: 0px;
         y: 0px;
-        width: parent.width;
-        height: parent.height;
-        border-radius: Theme.r-card;
-        background: root.accent-border;
-        opacity: root.accented ? 1.0 : 0.0;
-        animate opacity { duration: 180ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+        width: 12px;
+        height: 12px;
+        border-radius: 6px;
+        background: tone == 0 ? @radial-gradient(circle, #34D399CC 0%, #10B98155 48%, #10B98100 82%)
+            : tone == 1 ? @radial-gradient(circle, #F4C983CC 0%, #F4C98344 48%, #F4C98300 82%)
+            : tone == 2 ? @radial-gradient(circle, #FF8585CC 0%, #FF5A5A44 48%, #FF5A5A00 82%)
+            : @radial-gradient(circle, #FFFFFF70 0%, #FFFFFF20 48%, #FFFFFF00 82%);
+        opacity: 0.18 + 0.82 * Theme.pulse-phase;
     }
 
-    VerticalLayout {
-        padding: 1px;
-
-        Rectangle {
-            border-radius: Theme.r-card - 1px;
-            background: root.card-bg;
-            clip: true;
-            animate background { duration: 180ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
-
-            @children
-        }
+    // Crisp luminous inner core
+    Rectangle {
+        x: 3px;
+        y: 3px;
+        width: 6px;
+        height: 6px;
+        border-radius: 3px;
+        background: tone == 0 ? Theme.accent-1
+            : tone == 1 ? Theme.warning
+            : tone == 2 ? Theme.danger
+            : Theme.text-muted;
+        opacity: root.animated ? (0.58 + 0.42 * Theme.pulse-phase) : 0.85;
     }
 }
 
+// Artapa liquid-glass card: translucent obsidian fill over the dotted world map,
+// crisp 1px glass perimeter, soft diffused top glass sheen (zero harsh 1px glitches),
+// optional emerald accent halo, and analytical soft drop shadow.
+export component GhostCard inherits Rectangle {
+    in property <bool> accented: false;
+    in property <bool> interactive: false;
+    in property <bool> hovered: false;
+    in property <bool> has-custom-bg: false;
+    in property <color> card-bg: Theme.glass-card;
+    in property <color> card-border: Theme.border-soft;
+    in property <length> radius: Theme.r-card;
+    in property <bool> show-foot-line: false;
+
+    border-radius: root.radius;
+    background: root.has-custom-bg ? root.card-bg
+        : root.accented ? Theme.glass-card-accent-fill
+        : (root.interactive && root.hovered) ? Theme.glass-card-hover
+        : Theme.glass-card-fill;
+    border-width: 1px;
+    border-color: root.accented ? Theme.border-accent
+        : (root.interactive && root.hovered) ? Theme.border-hover
+        : root.card-border;
+    drop-shadow-blur: root.accented ? 26px : 18px;
+    drop-shadow-offset-y: root.accented ? 8px : 6px;
+    drop-shadow-color: root.accented ? #10B98126 : #0000007A;
+    animate border-color { duration: 180ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    animate drop-shadow-color { duration: 200ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+    // Clipped glass interior for natural diffused liquid-glass reflections
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        border-radius: root.radius - 1px;
+        clip: true;
+
+        // Full-height soft top glass sheen (fades smoothly to 00 by 54% -> zero internal clip edge!)
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: root.accented ? Theme.glass-top-sheen-emerald : Theme.glass-top-sheen;
+            opacity: (root.interactive && root.hovered) ? 1.0 : 0.72;
+            animate opacity { duration: 180ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+        }
+
+        // Artapa centered bottom hairline shimmer (--foot-line)
+        if root.show-foot-line || root.accented : Rectangle {
+            x: parent.width * 0.24;
+            y: parent.height - 1px;
+            width: parent.width * 0.52;
+            height: 1px;
+            background: root.accented ? Theme.foot-line-emerald : Theme.foot-line;
+        }
+    }
+
+    @children
+}
+
+// Artapa Key Button (.btn-silver + glow="product" from Button.astro):
+// Dark solid obsidian glass body inside an ANIMATED orbiting emerald-to-teal comet rim,
+// twin comet hover boost, soft outer emerald halo, rising bottom inner glow on hover,
+// bottom foot-line shimmer, and optional hover-scaling vector icon.
 export component PrimaryButton inherits Rectangle {
     in property <string> label;
     in property <bool> enabled: true;
+    in property <int> icon-id: -1;
+    in property <bool> compact: false;
     callback clicked();
 
-    height: 40px;
-    min-width: 112px;
-    border-radius: Theme.r-btn-key;
-    background: Theme.accent-gradient;
+    height: compact ? 36px : 42px;
+    horizontal-stretch: 0;
+    border-radius: compact ? Theme.r-btn : Theme.r-btn-key;
+    background: #0A0E0D;
     opacity: root.enabled ? 1.0 : 0.45;
-    animate opacity { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    drop-shadow-blur: (root.enabled && ta.has-hover) ? 24px : 14px;
+    drop-shadow-offset-y: (root.enabled && ta.pressed) ? 2px : 5px;
+    drop-shadow-color: (root.enabled && ta.has-hover) ? #10B9815E : #10B98130;
+    animate opacity { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    animate drop-shadow-blur { duration: 180ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    animate drop-shadow-color { duration: 180ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
 
-    // Smooth hover lift overlay
+    // Animated orbiting emerald comet rim decoupled from outer drop-shadow node
     Rectangle {
         x: 0px;
         y: 0px;
         width: parent.width;
         height: parent.height;
-        border-radius: Theme.r-btn-key;
-        background: Theme.accent-gradient-hover;
-        opacity: (root.enabled && ta.has-hover && !ta.pressed) ? 1.0 : 0.0;
-        animate opacity { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+        border-radius: parent.border-radius;
+        background: root.enabled ? Theme.rim-emerald-orbit : Theme.border-soft;
     }
 
-    // Crisp tactile press overlay
-    Rectangle {
+    // Twin comet boost evaluated only while hovered
+    if root.enabled && ta.has-hover && !ta.pressed : Rectangle {
         x: 0px;
         y: 0px;
         width: parent.width;
         height: parent.height;
-        border-radius: Theme.r-btn-key;
-        background: Theme.accent-3;
-        opacity: (root.enabled && ta.pressed) ? 1.0 : 0.0;
-        animate opacity { duration: 95ms; easing: ease-out; }
+        border-radius: parent.border-radius;
+        background: Theme.rim-emerald-orbit-twin;
+        opacity: 0.92;
+    }
+
+    // Solid dark obsidian-glass core inside the 1.5px animated comet rim
+    // (clean neutral glass sheen spanning full height — zero clipped inner green glow bleed!)
+    Rectangle {
+        x: 1.5px;
+        y: 1.5px;
+        width: parent.width - 3px;
+        height: parent.height - 3px;
+        border-radius: parent.border-radius - 1.5px;
+        background: (root.enabled && ta.pressed) ? Theme.glass-key-body-pressed
+            : (root.enabled && ta.has-hover) ? Theme.glass-key-body-hover
+            : Theme.glass-key-body;
+        clip: true;
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: Theme.glass-top-sheen;
+            opacity: (root.enabled && ta.has-hover) ? 0.95 : 0.65;
+            animate opacity { duration: 160ms; easing: ease-out; }
+        }
     }
 
     ta := TouchArea {
@@ -80,63 +175,109 @@ export component PrimaryButton inherits Rectangle {
     }
 
     HorizontalLayout {
-        padding-left: 18px;
-        padding-right: 18px;
+        padding-left: compact ? 14px : 20px;
+        padding-right: compact ? 14px : 20px;
+        padding-top: (root.enabled && ta.pressed) ? 1px : 0px;
+        spacing: 7px;
         alignment: center;
+
+        if root.icon-id >= 0 : VerticalLayout {
+            alignment: center;
+            ScalableIcon {
+                icon-id: root.icon-id;
+                tint: Theme.accent-1;
+                base-size: compact ? 14px : 16px;
+                hover-size: compact ? 16px : 18px;
+                hovered: root.enabled && ta.has-hover;
+            }
+        }
+
         Text {
             text: root.label;
-            color: Theme.accent-on;
+            color: Theme.text-key;
             font-family: Theme.font-ui;
-            font-size: 13px;
+            font-size: compact ? 12.5px : 13.5px;
             font-weight: 600;
             vertical-alignment: center;
         }
     }
 }
 
+// Artapa Secondary Button (.btn-secondary): translucent liquid glass, brighter on hover,
+// soft top dome sheen & crisp border, optional hover-scaling icon.
 export component SecondaryButton inherits Rectangle {
     in property <string> label;
     in property <bool> enabled: true;
     in property <bool> compact: false;
+    in property <int> icon-id: -1;
     callback clicked();
 
-    height: compact ? 32px : 38px;
-    min-width: compact ? 76px : 96px;
-    border-radius: Theme.r-btn;
-    background: (root.enabled && ta.has-hover) ? Theme.border-hover : Theme.border-soft;
-    opacity: root.enabled ? 1.0 : 0.50;
-    animate background { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    height: compact ? 34px : 40px;
+    horizontal-stretch: 0;
+    border-radius: compact ? Theme.r-btn : Theme.r-btn-key;
+    background: (root.enabled && ta.pressed) ? Theme.glass-btn-pressed
+        : (root.enabled && ta.has-hover) ? Theme.glass-btn-hover-fill
+        : Theme.glass-btn-fill;
+    border-width: 1px;
+    border-color: (root.enabled && ta.has-hover) ? Theme.border-hover : Theme.border-soft;
+    opacity: root.enabled ? 1.0 : 0.48;
+    drop-shadow-blur: (root.enabled && ta.has-hover) ? 14px : 8px;
+    drop-shadow-offset-y: 3px;
+    drop-shadow-color: #00000058;
+    animate border-color { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
     animate opacity { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
 
-    HorizontalLayout {
-        padding: 1px;
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        border-radius: parent.border-radius - 1px;
+        clip: true;
 
         Rectangle {
-            border-radius: Theme.r-btn - 1px;
-            background: (root.enabled && ta.pressed) ? Theme.well-pressed
-                : (root.enabled && ta.has-hover) ? Theme.well-hover
-                : Theme.well;
-            animate background { duration: 140ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: Theme.glass-top-sheen;
+            opacity: (root.enabled && ta.has-hover) ? 1.0 : 0.62;
+            animate opacity { duration: 160ms; easing: ease-out; }
+        }
+    }
 
-            ta := TouchArea {
-                enabled: root.enabled;
-                mouse-cursor: root.enabled ? pointer : default;
-                clicked => { root.clicked(); }
-            }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
 
-            HorizontalLayout {
-                padding-left: compact ? 11px : 14px;
-                padding-right: compact ? 11px : 14px;
-                alignment: center;
-                Text {
-                    text: root.label;
-                    color: Theme.text-primary;
-                    font-family: Theme.font-ui;
-                    font-size: compact ? 12px : 13px;
-                    font-weight: 500;
-                    vertical-alignment: center;
-                }
+    HorizontalLayout {
+        padding-left: compact ? 12px : 16px;
+        padding-right: compact ? 12px : 16px;
+        padding-top: (root.enabled && ta.pressed) ? 1px : 0px;
+        spacing: 6px;
+        alignment: center;
+
+        if root.icon-id >= 0 : VerticalLayout {
+            alignment: center;
+            ScalableIcon {
+                icon-id: root.icon-id;
+                tint: (root.enabled && ta.has-hover) ? Theme.text-key : Theme.text-secondary;
+                base-size: compact ? 14px : 16px;
+                hover-size: compact ? 16px : 18px;
+                hovered: root.enabled && ta.has-hover;
             }
+        }
+
+        Text {
+            text: root.label;
+            color: (root.enabled && ta.has-hover) ? Theme.text-key : Theme.label-soft;
+            font-family: Theme.font-ui;
+            font-size: compact ? 12px : 13px;
+            font-weight: 500;
+            vertical-alignment: center;
+            animate color { duration: 140ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
         }
     }
 }
@@ -146,126 +287,284 @@ export component DangerButton inherits Rectangle {
     in property <bool> enabled: true;
     callback clicked();
 
-    height: 36px;
-    min-width: 96px;
+    height: 38px;
+    horizontal-stretch: 0;
     border-radius: Theme.r-btn;
-    background: Theme.danger-ring;
+    background: (root.enabled && ta.pressed) ? Theme.danger-pressed
+        : (root.enabled && ta.has-hover) ? Theme.danger-hover
+        : Theme.danger-bg;
+    border-width: 1px;
+    border-color: (root.enabled && ta.has-hover) ? #FF5A5A99 : Theme.danger-ring;
     opacity: root.enabled ? 1.0 : 0.45;
+    animate background { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    animate border-color { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
     animate opacity { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
 
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+
     HorizontalLayout {
-        padding: 1px;
-
-        Rectangle {
-            border-radius: Theme.r-btn - 1px;
-            background: (root.enabled && ta.pressed) ? Theme.danger-pressed
-                : (root.enabled && ta.has-hover) ? Theme.danger-hover
-                : Theme.danger-bg;
-            animate background { duration: 140ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
-
-            ta := TouchArea {
-                enabled: root.enabled;
-                mouse-cursor: root.enabled ? pointer : default;
-                clicked => { root.clicked(); }
-            }
-
-            HorizontalLayout {
-                padding-left: 13px;
-                padding-right: 13px;
-                alignment: center;
-                Text {
-                    text: root.label;
-                    color: Theme.danger;
-                    font-family: Theme.font-ui;
-                    font-size: 12.5px;
-                    font-weight: 500;
-                    vertical-alignment: center;
-                }
-            }
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: (root.enabled && ta.pressed) ? 1px : 0px;
+        alignment: center;
+        Text {
+            text: root.label;
+            color: (root.enabled && ta.has-hover) ? #FFB1B1 : Theme.danger;
+            font-family: Theme.font-ui;
+            font-size: 12.5px;
+            font-weight: 500;
+            vertical-alignment: center;
+            animate color { duration: 140ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
         }
     }
 }
 
+// Artapa pill liquid-glass header control (language switch etc.)
+export component GlassIconButton inherits Rectangle {
+    in property <int> icon-id: 2;
+    in property <string> label: "";
+    in property <bool> enabled: true;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 38px;
+    horizontal-stretch: 0;
+    min-width: label == "" ? 38px : 70px;
+    border-radius: 19px;
+    background: root.active ? Theme.accent-soft
+        : (root.enabled && ta.pressed) ? Theme.glass-btn-pressed
+        : (root.enabled && ta.has-hover) ? Theme.glass-btn-hover
+        : Theme.glass-float;
+    border-width: 1px;
+    border-color: root.active ? Theme.border-accent
+        : (root.enabled && ta.has-hover) ? Theme.border-hover
+        : Theme.border-soft;
+    opacity: root.enabled ? 1.0 : 0.50;
+    drop-shadow-blur: 14px;
+    drop-shadow-offset-y: 4px;
+    drop-shadow-color: root.active ? #10B98130 : #00000066;
+    animate background { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    animate border-color { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        border-radius: 18px;
+        clip: true;
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: root.active ? Theme.glass-top-sheen-emerald : Theme.glass-top-sheen;
+            opacity: (root.enabled && ta.has-hover) ? 1.0 : 0.65;
+        }
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: label == "" ? 0px : 12px;
+        padding-right: label == "" ? 0px : 13px;
+        spacing: 6px;
+        alignment: center;
+
+        VerticalLayout {
+            alignment: center;
+            ScalableIcon {
+                icon-id: root.icon-id;
+                tint: root.active ? Theme.accent-1
+                    : (root.enabled && ta.has-hover) ? Theme.text-key
+                    : Theme.label-soft;
+                base-size: 16px;
+                hover-size: 18px;
+                hovered: root.enabled && ta.has-hover;
+            }
+        }
+
+        if root.label != "" : Text {
+            text: root.label;
+            color: root.active ? Theme.positive
+                : (root.enabled && ta.has-hover) ? Theme.text-key
+                : Theme.label-soft;
+            font-family: Theme.font-ui;
+            font-size: 12px;
+            font-weight: 500;
+            vertical-alignment: center;
+            animate color { duration: 140ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+        }
+    }
+}
+
+// Artapa GlyphCard icon tile: dark rounded glass well with smooth natural dome reflection
+// and upward tinted radial glow (zero sharp 1px lines!), plus hover-scaling vector icon.
+export component GlyphTile inherits Rectangle {
+    in property <int> icon-id: 0;
+    in property <bool> accented: true;
+    in property <bool> hovered: false;
+    in property <color> icon-color: accented ? Theme.accent-1 : Theme.text-primary;
+
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    background: @linear-gradient(160deg, #171D1BD6 0%, #0E1211CC 100%);
+    border-width: 1px;
+    border-color: hovered ? (accented ? #34D3997A : Theme.border-hover) : Theme.border-soft;
+    clip: true;
+    animate border-color { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+    // Smooth curved glass dome reflection (square early-falloff radial -> never clips inside tile)
+    Rectangle {
+        x: -14px;
+        y: -22px;
+        width: 56px;
+        height: 56px;
+        background: Theme.glyph-top-dome;
+        opacity: root.hovered ? 0.95 : 0.65;
+        animate opacity { duration: 160ms; easing: ease-out; }
+    }
+
+    // Bottom-up radial ambient tint (square early-falloff radial -> never clips inside tile)
+    Rectangle {
+        x: -9px;
+        y: 8px;
+        width: 56px;
+        height: 56px;
+        background: root.accented ? Theme.glyph-emerald-glow : Theme.glyph-neutral-glow;
+        opacity: root.hovered ? 1.0 : 0.66;
+        animate opacity { duration: 160ms; easing: ease-out; }
+    }
+
+    ScalableIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        icon-id: root.icon-id;
+        tint: root.icon-color;
+        base-size: 18px;
+        hover-size: 20px;
+        hovered: root.hovered;
+    }
+}
+
+// Liquid-glass status badge with soft glass dome sheen, centered bottom shimmer,
+// and serene breathing PulsingDot loop on active/alert states.
 export component StatusPill inherits Rectangle {
     in property <string> label;
     in property <int> tone: 0; // 0=positive, 1=warning, 2=danger, 3=neutral
+    in property <bool> pulse: tone != 3;
 
-    height: 24px;
-    border-radius: Theme.r-pill;
-    background: tone == 0 ? Theme.positive-ring
+    height: 26px;
+    horizontal-stretch: 0;
+    border-radius: 13px;
+    background: tone == 0 ? Theme.pill-positive-glass
+        : tone == 1 ? Theme.pill-warning-glass
+        : tone == 2 ? Theme.pill-danger-glass
+        : Theme.pill-neutral-glass;
+    border-width: 1px;
+    border-color: tone == 0 ? #34D39962
         : tone == 1 ? Theme.warning-ring
         : tone == 2 ? Theme.danger-ring
         : Theme.border-soft;
-    animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    drop-shadow-blur: tone == 0 ? 12px : 6px;
+    drop-shadow-offset-y: 2px;
+    drop-shadow-color: tone == 0 ? #10B98126 : #00000048;
+    animate border-color { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
 
-    HorizontalLayout {
-        padding: 1px;
+    // Clipped inner liquid-glass sheen & subtle bottom shimmer
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        border-radius: 12px;
+        clip: true;
 
         Rectangle {
-            border-radius: Theme.r-pill - 1px;
-            background: tone == 0 ? Theme.positive-bg
-                : tone == 1 ? Theme.warning-bg
-                : tone == 2 ? Theme.danger-bg
-                : Theme.well;
-            animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: tone == 0 ? Theme.glass-top-sheen-emerald : Theme.glass-top-sheen;
+            opacity: 0.85;
+        }
 
-            HorizontalLayout {
-                padding-left: 9px;
-                padding-right: 9px;
-                spacing: 6px;
-                alignment: center;
+        if tone == 0 : Rectangle {
+            x: parent.width * 0.24;
+            y: parent.height - 1px;
+            width: parent.width * 0.52;
+            height: 1px;
+            background: Theme.foot-line-emerald;
+            opacity: 0.65;
+        }
+    }
 
-                VerticalLayout {
-                    alignment: center;
-                    Rectangle {
-                        width: 6px;
-                        height: 6px;
-                        border-radius: 3px;
-                        background: tone == 0 ? Theme.accent-1
-                            : tone == 1 ? Theme.warning
-                            : tone == 2 ? Theme.danger
-                            : Theme.text-muted;
-                        animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
-                    }
-                }
+    HorizontalLayout {
+        padding-left: 7px;
+        padding-right: 10px;
+        spacing: 5px;
+        alignment: center;
 
-                Text {
-                    text: root.label;
-                    color: tone == 0 ? Theme.positive
-                        : tone == 1 ? Theme.warning
-                        : tone == 2 ? Theme.danger
-                        : Theme.text-secondary;
-                    font-family: Theme.font-ui;
-                    font-size: 11.5px;
-                    font-weight: 500;
-                    vertical-alignment: center;
-                    animate color { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
-                }
+        VerticalLayout {
+            alignment: center;
+            PulsingDot {
+                tone: root.tone;
+                animated: root.pulse;
             }
+        }
+
+        Text {
+            text: root.label;
+            color: tone == 0 ? Theme.positive
+                : tone == 1 ? Theme.warning
+                : tone == 2 ? Theme.danger
+                : Theme.text-secondary;
+            font-family: Theme.font-ui;
+            font-size: 11.5px;
+            font-weight: 500;
+            vertical-alignment: center;
+            animate color { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
         }
     }
 }
 
+// Artapa liquid-glass filter chip with ZERO layout shift on selection:
+// Permanent 1px concentric rim shell (animated orbiting emerald comet when selected)
+// + invisible 600-weight width sizer so selecting any chip never nudges neighbors by even 1px.
 export component FilterChip inherits Rectangle {
     in property <string> label;
     in property <bool> selected: false;
     callback clicked();
 
-    height: 30px;
+    height: 31px;
+    horizontal-stretch: 0;
     border-radius: Theme.r-chip;
-    background: ta.has-hover ? Theme.border-hover : Theme.border-soft;
-    animate background { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    background: selected ? #0B1913
+        : ta.has-hover ? Theme.border-hover
+        : Theme.border-soft;
+    drop-shadow-blur: selected ? 12px : 0px;
+    drop-shadow-offset-y: 3px;
+    drop-shadow-color: selected ? #10B98138 : transparent;
+    animate drop-shadow-color { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
 
-    // Smooth diagonal emerald ring when selected
-    Rectangle {
+    // Orbiting emerald comet rim decoupled from static drop-shadow shell
+    if root.selected : Rectangle {
         x: 0px;
         y: 0px;
         width: parent.width;
         height: parent.height;
         border-radius: Theme.r-chip;
-        background: Theme.accent-edge-gradient;
-        opacity: root.selected ? 1.0 : 0.0;
-        animate opacity { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+        background: Theme.rim-emerald-orbit;
     }
 
     HorizontalLayout {
@@ -274,29 +573,56 @@ export component FilterChip inherits Rectangle {
         Rectangle {
             border-radius: Theme.r-chip - 1px;
             background: selected ? Theme.accent-soft
-                : ta.pressed ? Theme.well-pressed
-                : ta.has-hover ? Theme.well-hover
+                : ta.pressed ? Theme.glass-btn-pressed
+                : ta.has-hover ? Theme.glass-btn-hover
                 : Theme.well;
+            clip: true;
             animate background { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+            // Soft full-height top glass dome sheen (zero internal edge)
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                background: root.selected ? Theme.glass-top-sheen-emerald : Theme.glass-top-sheen;
+                opacity: 0.72;
+            }
 
             ta := TouchArea {
                 mouse-cursor: pointer;
                 clicked => { root.clicked(); }
             }
 
+            // Invisible 600-weight sizer locks exact pill width in BOTH selected and unselected states!
             HorizontalLayout {
-                padding-left: 12px;
-                padding-right: 12px;
+                padding-left: 13px;
+                padding-right: 13px;
                 alignment: center;
                 Text {
                     text: root.label;
-                    color: selected ? Theme.positive : Theme.text-secondary;
                     font-family: Theme.font-ui;
                     font-size: 12px;
-                    font-weight: selected ? 600 : 500;
+                    font-weight: 600;
+                    opacity: 0.0;
                     vertical-alignment: center;
-                    animate color { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
                 }
+            }
+
+            // Visible centered label switches weight & color cleanly with 0.0px layout shift
+            Text {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                text: root.label;
+                color: selected ? Theme.text-key : (ta.has-hover ? Theme.text-primary : Theme.text-secondary);
+                font-family: Theme.font-ui;
+                font-size: 12px;
+                font-weight: selected ? 600 : 500;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                animate color { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
             }
         }
     }
@@ -307,23 +633,17 @@ export component ToggleSwitch inherits Rectangle {
     in property <bool> enabled: true;
     callback toggled();
 
-    width: 42px;
+    width: 44px;
     height: 24px;
     border-radius: 12px;
-    background: checked ? Theme.accent-1 : Theme.border-hover;
+    background: checked ? Theme.accent-gradient : Theme.well;
+    border-width: 1px;
+    border-color: checked ? #6EE7B799 : Theme.border-hover;
     opacity: root.enabled ? 1.0 : 0.55;
-    animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    drop-shadow-blur: checked ? 10px : 0px;
+    drop-shadow-color: checked ? #10B98144 : transparent;
+    animate border-color { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
     animate opacity { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
-
-    Rectangle {
-        x: 1px;
-        y: 1px;
-        width: parent.width - 2px;
-        height: parent.height - 2px;
-        border-radius: 11px;
-        background: checked ? Theme.accent-2 : #262626;
-        animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
-    }
 
     ta := TouchArea {
         enabled: root.enabled;
@@ -332,7 +652,7 @@ export component ToggleSwitch inherits Rectangle {
     }
 
     Rectangle {
-        x: checked ? 21px : 4px;
+        x: checked ? 23px : 4px;
         y: 4px;
         width: 16px;
         height: 16px;
@@ -345,9 +665,10 @@ export component ToggleSwitch inherits Rectangle {
 
 export component Divider inherits Rectangle {
     height: 1px;
-    background: Theme.border-subtle;
+    background: @linear-gradient(90deg, #FFFFFF00 0%, #FFFFFF1A 20%, #FFFFFF1A 80%, #FFFFFF00 100%);
 }
 
+// Artapa glass input field (soft top sheen resting, emerald focus border + soft glow on focus)
 export component InputWell inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder: "";
@@ -356,56 +677,73 @@ export component InputWell inherits Rectangle {
     callback accepted();
     callback edited(string);
 
-    height: compact ? 32px : 38px;
+    height: compact ? 34px : 40px;
+    min-width: 120px;
+    horizontal-stretch: 1;
     border-radius: Theme.r-field;
-    background: ti.has-focus ? Theme.accent-2 : Theme.border-soft;
+    background: ti.has-focus ? #131917DC : Theme.well;
+    border-width: 1px;
+    border-color: ti.has-focus ? Theme.accent-2 : Theme.border-soft;
+    drop-shadow-blur: ti.has-focus ? 12px : 0px;
+    drop-shadow-color: ti.has-focus ? #10B98140 : transparent;
     animate background { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    animate border-color { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    animate drop-shadow-color { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
 
-    HorizontalLayout {
-        padding: 1px;
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        border-radius: Theme.r-field - 1px;
+        clip: true;
 
         Rectangle {
-            border-radius: Theme.r-field - 1px;
-            background: Theme.well;
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: ti.has-focus ? Theme.glass-top-sheen-emerald : Theme.glass-top-sheen;
+            opacity: 0.6;
+        }
+    }
 
-            HorizontalLayout {
-                padding-left: compact ? 10px : 12px;
-                padding-right: compact ? 10px : 12px;
-                alignment: stretch;
+    HorizontalLayout {
+        padding-left: compact ? 11px : 13px;
+        padding-right: compact ? 11px : 13px;
+        alignment: stretch;
 
-                Rectangle {
-                    horizontal-stretch: 1;
-                    clip: true;
+        Rectangle {
+            horizontal-stretch: 1;
+            clip: true;
 
-                    if root.text == "" : Text {
-                        x: 0px;
-                        y: 0px;
-                        width: parent.width;
-                        height: parent.height;
-                        text: root.placeholder;
-                        color: Theme.text-muted;
-                        font-family: root.mono ? Theme.font-mono : Theme.font-ui;
-                        font-size: compact ? 12px : 12.5px;
-                        vertical-alignment: center;
-                    }
+            if root.text == "" : Text {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                text: root.placeholder;
+                color: Theme.text-muted;
+                font-family: root.mono ? Theme.font-mono : Theme.font-ui;
+                font-size: compact ? 12px : 12.5px;
+                vertical-alignment: center;
+            }
 
-                    ti := TextInput {
-                        x: 0px;
-                        y: 0px;
-                        width: parent.width;
-                        height: parent.height;
-                        text <=> root.text;
-                        color: Theme.text-primary;
-                        selection-background-color: #10B98155;
-                        selection-foreground-color: #FFFFFF;
-                        font-family: root.mono ? Theme.font-mono : Theme.font-ui;
-                        font-size: compact ? 12px : 12.5px;
-                        vertical-alignment: center;
-                        single-line: true;
-                        accepted => { root.accepted(); }
-                        edited => { root.edited(self.text); }
-                    }
-                }
+            ti := TextInput {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                text <=> root.text;
+                color: Theme.text-primary;
+                selection-background-color: #10B98155;
+                selection-foreground-color: #FFFFFF;
+                font-family: root.mono ? Theme.font-mono : Theme.font-ui;
+                font-size: compact ? 12px : 12.5px;
+                vertical-alignment: center;
+                single-line: true;
+                accepted => { root.accepted(); }
+                edited => { root.edited(self.text); }
             }
         }
     }

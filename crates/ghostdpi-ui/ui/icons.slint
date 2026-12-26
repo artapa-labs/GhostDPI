@@ -1,83 +1,91 @@
-// Crisp 24x24 single-weight vector icons (zero Unicode/emoji icons).
+// Crisp native-DPI vector icons, iOS liquid-glass GhostDPI logo mark, and hero shield emblem.
+// Rendered directly by Slint's zeno subpixel path rasterizer at live monitor physical DPI
+// (zero nearest-neighbor PNG downscaling, zero blurriness at 100%-200% Windows scaling).
 
 export component IconShield inherits Path {
     in property <color> stroke-color: #F5F5F5;
+    in property <length> stroke-w: 1.6px;
     width: 18px;
     height: 18px;
     viewbox-width: 24;
     viewbox-height: 24;
     stroke: stroke-color;
-    stroke-width: 1.8px;
+    stroke-width: root.stroke-w;
     stroke-line-cap: round;
     stroke-line-join: round;
     fill: transparent;
-    commands: "M12 2.5L4.5 5.6V11.8C4.5 16.9 7.7 20.6 12 22C16.3 20.6 19.5 16.9 19.5 11.8V5.6L12 2.5Z M9 12.2L11.1 14.3L15.3 9.9";
+    commands: "M12 2.6L4.6 5.7V11.8C4.6 16.8 7.8 20.5 12 21.8C16.2 20.5 19.4 16.8 19.4 11.8V5.7L12 2.6Z M9.1 12.2L11.1 14.2L15.2 10";
 }
 
 export component IconWand inherits Path {
     in property <color> stroke-color: #F5F5F5;
+    in property <length> stroke-w: 1.6px;
     width: 18px;
     height: 18px;
     viewbox-width: 24;
     viewbox-height: 24;
     stroke: stroke-color;
-    stroke-width: 1.8px;
+    stroke-width: root.stroke-w;
     stroke-line-cap: round;
     stroke-line-join: round;
     fill: transparent;
-    commands: "M4 20L15 9 M15 4V7 M15 11V14 M10 9H13 M17 9H20 M18.5 5.5L17 7 M11.5 12.5L13 11";
+    commands: "M4 20L14.5 9.5 M15 3.5V6.2 M15 11.8V14.5 M9.5 9H12.2 M17.8 9H20.5 M18.8 5.2L17.2 6.8";
 }
 
 export component IconGlobe inherits Path {
     in property <color> stroke-color: #F5F5F5;
+    in property <length> stroke-w: 1.6px;
     width: 18px;
     height: 18px;
     viewbox-width: 24;
     viewbox-height: 24;
     stroke: stroke-color;
-    stroke-width: 1.8px;
+    stroke-width: root.stroke-w;
     stroke-line-cap: round;
     stroke-line-join: round;
     fill: transparent;
-    commands: "M12 2.5A9.5 9.5 0 1 0 12 21.5A9.5 9.5 0 1 0 12 2.5Z M2.8 12H21.2 M12 2.5C9.5 5.5 8.5 8.6 8.5 12C8.5 15.4 9.5 18.5 12 21.5C14.5 18.5 15.5 15.4 15.5 12C15.5 8.6 14.5 5.5 12 2.5Z";
+    commands: "M12 2.8A9.2 9.2 0 1 0 12 21.2A9.2 9.2 0 1 0 12 2.8Z M3.2 12H20.8 M12 2.8C9.4 5.7 8.4 8.7 8.4 12C8.4 15.3 9.4 18.3 12 21.2C14.6 18.3 15.6 15.3 15.6 12C15.6 8.7 14.6 5.7 12 2.8Z";
 }
 
 export component IconSearchCheck inherits Path {
     in property <color> stroke-color: #F5F5F5;
+    in property <length> stroke-w: 1.6px;
     width: 18px;
     height: 18px;
     viewbox-width: 24;
     viewbox-height: 24;
     stroke: stroke-color;
-    stroke-width: 1.8px;
+    stroke-width: root.stroke-w;
     stroke-line-cap: round;
     stroke-line-join: round;
     fill: transparent;
-    commands: "M11 3.5A7.5 7.5 0 1 0 11 18.5A7.5 7.5 0 1 0 11 3.5Z M16.6 16.6L21 21 M8.2 11.2L10.1 13.1L14 9.1";
+    commands: "M11 3.6A7.4 7.4 0 1 0 11 18.4A7.4 7.4 0 1 0 11 3.6Z M16.5 16.5L20.8 20.8 M8.3 11.1L10.1 12.9L13.9 9.1";
 }
 
 export component IconSliders inherits Path {
     in property <color> stroke-color: #F5F5F5;
+    in property <length> stroke-w: 1.6px;
     width: 18px;
     height: 18px;
     viewbox-width: 24;
     viewbox-height: 24;
     stroke: stroke-color;
-    stroke-width: 1.8px;
+    stroke-width: root.stroke-w;
     stroke-line-cap: round;
     stroke-line-join: round;
     fill: transparent;
-    commands: "M4 6H14 M18 6H20 M16 4A2 2 0 1 0 16 8A2 2 0 1 0 16 4Z M4 12H7 M11 12H20 M9 10A2 2 0 1 0 9 14A2 2 0 1 0 9 10Z M4 18H13 M17 18H20 M15 16A2 2 0 1 0 15 20A2 2 0 1 0 15 16Z";
+    commands: "M4 6H13.5 M18.5 6H20 M16 4A2 2 0 1 0 16 8A2 2 0 1 0 16 4Z M4 12H6.5 M11.5 12H20 M9 10A2 2 0 1 0 9 14A2 2 0 1 0 9 10Z M4 18H12.5 M17.5 18H20 M15 16A2 2 0 1 0 15 20A2 2 0 1 0 15 16Z";
 }
 
 export component IconPhone inherits Path {
     in property <color> stroke-color: #F5F5F5;
+    in property <length> stroke-w: 1.6px;
     width: 18px;
     height: 18px;
     viewbox-width: 24;
     viewbox-height: 24;
     stroke: stroke-color;
-    stroke-width: 1.8px;
+    stroke-width: root.stroke-w;
     stroke-line-cap: round;
     stroke-line-join: round;
     fill: transparent;
@@ -91,7 +99,7 @@ export component IconCheck inherits Path {
     viewbox-width: 24;
     viewbox-height: 24;
     stroke: stroke-color;
-    stroke-width: 2.2px;
+    stroke-width: 2px;
     stroke-line-cap: round;
     stroke-line-join: round;
     fill: transparent;
@@ -105,7 +113,7 @@ export component IconAlert inherits Path {
     viewbox-width: 24;
     viewbox-height: 24;
     stroke: stroke-color;
-    stroke-width: 2px;
+    stroke-width: 1.8px;
     stroke-line-cap: round;
     stroke-line-join: round;
     fill: transparent;
@@ -119,7 +127,7 @@ export component IconClose inherits Path {
     viewbox-width: 24;
     viewbox-height: 24;
     stroke: stroke-color;
-    stroke-width: 2px;
+    stroke-width: 1.8px;
     stroke-line-cap: round;
     stroke-line-join: round;
     fill: transparent;
@@ -128,14 +136,395 @@ export component IconClose inherits Path {
 
 export component IconRefresh inherits Path {
     in property <color> stroke-color: #A6A6A6;
+    in property <length> stroke-w: 1.6px;
+    width: 15px;
+    height: 15px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: stroke-color;
+    stroke-width: root.stroke-w;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+    commands: "M19.8 12A7.8 7.8 0 1 1 17.4 6.4 M19.8 4.6V8.4H16";
+}
+
+export component IconBolt inherits Path {
+    in property <color> stroke-color: #34D399;
+    in property <length> stroke-w: 1.6px;
+    width: 18px;
+    height: 18px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: stroke-color;
+    stroke-width: root.stroke-w;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+    commands: "M13 2.6L4.6 13.4H11.5L10.5 21.4L19.4 10.6H12.5L13 2.6Z";
+}
+
+export component IconCpu inherits Path {
+    in property <color> stroke-color: #34D399;
+    in property <length> stroke-w: 1.6px;
+    width: 18px;
+    height: 18px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: stroke-color;
+    stroke-width: root.stroke-w;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+    commands: "M7 7H17V17H7Z M9.6 9.6H14.4V14.4H9.6Z M9.2 3.2V7 M14.8 3.2V7 M9.2 17V20.8 M14.8 17V20.8 M3.2 9.2H7 M3.2 14.8H7 M17 9.2H20.8 M17 14.8H20.8";
+}
+
+export component IconLock inherits Path {
+    in property <color> stroke-color: #34D399;
+    in property <length> stroke-w: 1.6px;
+    width: 18px;
+    height: 18px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: stroke-color;
+    stroke-width: root.stroke-w;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+    commands: "M6 11H18A1.5 1.5 0 0 1 19.5 12.5V19A1.5 1.5 0 0 1 18 20.5H6A1.5 1.5 0 0 1 4.5 19V12.5A1.5 1.5 0 0 1 6 11Z M8.5 11V7.5A3.5 3.5 0 0 1 15.5 7.5V11";
+}
+
+export component IconTray inherits Path {
+    in property <color> stroke-color: #F5F5F5;
+    in property <length> stroke-w: 1.6px;
+    width: 16px;
+    height: 16px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: stroke-color;
+    stroke-width: root.stroke-w;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+    commands: "M4 5.5A1.5 1.5 0 0 1 5.5 4H18.5A1.5 1.5 0 0 1 20 5.5V18.5A1.5 1.5 0 0 1 18.5 20H5.5A1.5 1.5 0 0 1 4 18.5V5.5Z M4 14.5H20 M14 17.2H17";
+}
+
+export component IconArrowUpRight inherits Path {
+    in property <color> stroke-color: #A6A6A6;
+    in property <length> stroke-w: 1.6px;
     width: 14px;
     height: 14px;
     viewbox-width: 24;
     viewbox-height: 24;
     stroke: stroke-color;
-    stroke-width: 2px;
+    stroke-width: root.stroke-w;
     stroke-line-cap: round;
     stroke-line-join: round;
     fill: transparent;
-    commands: "M20 12A8 8 0 1 1 17.6 6.3 M20 4.5V8.5H16";
+    commands: "M7 17L17 7 M8.8 7H17V15.2";
+}
+
+export component IconPower inherits Path {
+    in property <color> stroke-color: #F5F5F5;
+    in property <length> stroke-w: 1.6px;
+    width: 16px;
+    height: 16px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: stroke-color;
+    stroke-width: root.stroke-w;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+    commands: "M12 3.5V11.2 M7.3 6.8A7.4 7.4 0 1 0 16.7 6.8";
+}
+
+// Pure vector iOS Liquid-Glass GhostDPI App Icon (exact canonical assets/logo.svg curves).
+// Exact integer insets (1px bezel, 2px inner padding) guarantee razor-sharp pixel alignment
+// at BOTH rest (40px) and hover (42px) — zero fractional blur or last-frame sharpness snap.
+export component GhostLogoMark inherits Rectangle {
+    in property <length> mark-size: 40px;
+
+    width: root.mark-size;
+    height: root.mark-size;
+    border-radius: 10px;
+    // Authentic iOS dark liquid-glass dual-corner specular bezel refraction
+    // (bright white specular catchlight top-left ~315deg, emerald refraction bottom-right ~135deg)
+    background: @conic-gradient(
+        from 315deg,
+        #FFFFFFD8 0deg,
+        #A7F3D08E 28deg,
+        #FFFFFF20 92deg,
+        #34D3998C 162deg,
+        #10B981AA 188deg,
+        #FFFFFF20 256deg,
+        #FFFFFFD8 360deg
+    );
+    drop-shadow-blur: 10px;
+    drop-shadow-offset-y: 3px;
+    drop-shadow-color: #00000078;
+
+    // Inner obsidian liquid-glass tile (exact integer 1px inset)
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        border-radius: 9px;
+        background: @linear-gradient(155deg, #1B231F 0%, #0D1210 52%, #070A09 100%);
+        clip: true;
+
+        // Soft upper-left curved glass dome specular sheen
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: @linear-gradient(155deg, #FFFFFF1C 0%, #FFFFFF06 30%, #FFFFFF00 56%, #FFFFFF00 100%);
+        }
+
+        // Canonical GhostDPI vector shield centered on exact integer coordinates
+        shield-layer := Rectangle {
+            x: 2px;
+            y: 2px;
+            width: parent.width - 4px;
+            height: parent.height - 4px;
+            background: transparent;
+
+            // Layer 1: Outer emerald-to-teal shield ring (exact logo.svg 234/1000 ratio)
+            Path {
+                width: 100%;
+                height: 100%;
+                viewbox-width: 1000;
+                viewbox-height: 1000;
+                fill: @linear-gradient(135deg, #34D399 0%, #10B981 50%, #0D9488 100%);
+                stroke: @linear-gradient(135deg, #6EE7B7 0%, #34D399 42%, #10B981 74%, #0D9488 100%);
+                stroke-width: parent.width * 0.234;
+                stroke-line-join: round;
+                commands: "M500 205C592 244 680 268 748 282V492C748 644 644 748 500 808C356 748 252 644 252 492V282C320 268 408 244 500 205Z";
+            }
+
+            // Layer 2: Crisp dark obsidian separation gap (exact logo.svg 104/1000 ratio)
+            Path {
+                width: 100%;
+                height: 100%;
+                viewbox-width: 1000;
+                viewbox-height: 1000;
+                fill: #0B110E;
+                stroke: #0B110E;
+                stroke-width: parent.width * 0.104;
+                stroke-line-join: round;
+                commands: "M500 205C592 244 680 268 748 282V492C748 644 644 748 500 808C356 748 252 644 252 492V282C320 268 408 244 500 205Z";
+            }
+
+            // Layer 3: Luminous white-to-mint inner shield body
+            Path {
+                width: 100%;
+                height: 100%;
+                viewbox-width: 1000;
+                viewbox-height: 1000;
+                fill: @linear-gradient(180deg, #FFFFFF 0%, #E6FFF5 55%, #A7F3D0 100%);
+                commands: "M500 205C592 244 680 268 748 282V492C748 644 644 748 500 808C356 748 252 644 252 492V282C320 268 408 244 500 205Z";
+            }
+
+            // Layer 4: Split-packet pill bars (exact logo.svg proportions)
+            Path {
+                width: 100%;
+                height: 100%;
+                viewbox-width: 1000;
+                viewbox-height: 1000;
+                fill: #0A130F;
+                commands: "M375 424H445A23 23 0 0 1 445 470H375A23 23 0 0 1 375 424Z M537 424H625A23 23 0 0 1 625 470H537A23 23 0 0 1 537 424Z M375 514H505A23 23 0 0 1 505 560H375A23 23 0 0 1 375 514Z M597 514H625A23 23 0 0 1 625 560H597A23 23 0 0 1 597 514Z";
+            }
+        }
+    }
+}
+
+// Pure vector Hero Shield Emblem (no square tile): glowing emerald-to-teal shield frame
+// + luminous emerald glass shield body + crisp cutout split-packet bars (or silver glass when paused).
+// Zero PNG -> 100% razor-sharp vector at every hover/press size and Windows DPI!
+export component HeroShieldEmblem inherits Rectangle {
+    in property <length> emblem-size: 56px;
+    in property <bool> active: true;
+
+    width: root.emblem-size;
+    height: root.emblem-size;
+    background: transparent;
+
+    // Layer 1: Outer luminous GhostDPI shield frame
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 1000;
+        viewbox-height: 1000;
+        fill: root.active
+            ? @linear-gradient(135deg, #A7F3D0 0%, #34D399 42%, #10B981 74%, #0D9488 100%)
+            : @linear-gradient(135deg, #E4E4E7 0%, #A1A1AA 55%, #71717A 100%);
+        stroke: root.active
+            ? @linear-gradient(135deg, #D1FAE5 0%, #34D399 40%, #10B981 74%, #0D9488 100%)
+            : @linear-gradient(135deg, #F4F4F5 0%, #A1A1AA 55%, #71717A 100%);
+        stroke-width: root.emblem-size * 0.234;
+        stroke-line-join: round;
+        commands: "M500 205C592 244 680 268 748 282V492C748 644 644 748 500 808C356 748 252 644 252 492V282C320 268 408 244 500 205Z";
+    }
+
+    // Layer 2: Deep glass cavity separation between outer shield frame and inner shield
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 1000;
+        viewbox-height: 1000;
+        fill: root.active ? #0C231A : #121514;
+        stroke: root.active ? #0C231A : #121514;
+        stroke-width: root.emblem-size * 0.104;
+        stroke-line-join: round;
+        commands: "M500 205C592 244 680 268 748 282V492C748 644 644 748 500 808C356 748 252 644 252 492V282C320 268 408 244 500 205Z";
+    }
+
+    // Layer 3: Glowing emerald-to-teal gradient inner shield (calm silver glass when paused)
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 1000;
+        viewbox-height: 1000;
+        fill: root.active
+            ? @linear-gradient(160deg, #D1FAE5 0%, #34D399 42%, #10B981 74%, #0D9488 100%)
+            : @linear-gradient(160deg, #D4D4D8 0%, #9CA3AF 55%, #6B7280 100%);
+        commands: "M500 205C592 244 680 268 748 282V492C748 644 644 748 500 808C356 748 252 644 252 492V282C320 268 408 244 500 205Z";
+    }
+
+    // Layer 4: Crisp cutout split-packet bars
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 1000;
+        viewbox-height: 1000;
+        fill: root.active ? #071912 : #121514;
+        commands: "M375 424H445A23 23 0 0 1 445 470H375A23 23 0 0 1 375 424Z M537 424H625A23 23 0 0 1 625 470H537A23 23 0 0 1 537 424Z M375 514H505A23 23 0 0 1 505 560H375A23 23 0 0 1 375 514Z M597 514H625A23 23 0 0 1 625 560H597A23 23 0 0 1 597 514Z";
+    }
+}
+
+// Unified hover-scaling icon wrapper with optical stroke weight tuning
+// (centers vector icon and smoothly enlarges it on hover with zero layout shift).
+export component ScalableIcon inherits Rectangle {
+    in property <int> icon-id: 0;
+    // 0=Shield, 1=Wand, 2=Globe, 3=SearchCheck, 4=Sliders, 5=Phone,
+    // 6=Refresh, 7=Bolt, 8=Cpu, 9=Lock, 10=Tray, 11=ArrowUpRight, 12=Power
+    in property <color> tint: #F5F5F5;
+    in property <length> base-size: 18px;
+    in property <length> hover-size: 20px;
+    in property <bool> hovered: false;
+
+    property <length> cur-size: hovered ? hover-size : base-size;
+    property <length> opt-stroke: base-size <= 16px ? 1.5px : 1.6px;
+    animate cur-size { duration: 115ms; easing: ease-out; }
+
+    width: hover-size + 2px;
+    height: hover-size + 2px;
+    background: transparent;
+
+    if icon-id == 0 : IconShield {
+        x: (parent.width - root.cur-size) / 2;
+        y: (parent.height - root.cur-size) / 2;
+        width: root.cur-size;
+        height: root.cur-size;
+        stroke-color: root.tint;
+        stroke-w: root.opt-stroke;
+    }
+    if icon-id == 1 : IconWand {
+        x: (parent.width - root.cur-size) / 2;
+        y: (parent.height - root.cur-size) / 2;
+        width: root.cur-size;
+        height: root.cur-size;
+        stroke-color: root.tint;
+        stroke-w: root.opt-stroke;
+    }
+    if icon-id == 2 : IconGlobe {
+        x: (parent.width - root.cur-size) / 2;
+        y: (parent.height - root.cur-size) / 2;
+        width: root.cur-size;
+        height: root.cur-size;
+        stroke-color: root.tint;
+        stroke-w: root.opt-stroke;
+    }
+    if icon-id == 3 : IconSearchCheck {
+        x: (parent.width - root.cur-size) / 2;
+        y: (parent.height - root.cur-size) / 2;
+        width: root.cur-size;
+        height: root.cur-size;
+        stroke-color: root.tint;
+        stroke-w: root.opt-stroke;
+    }
+    if icon-id == 4 : IconSliders {
+        x: (parent.width - root.cur-size) / 2;
+        y: (parent.height - root.cur-size) / 2;
+        width: root.cur-size;
+        height: root.cur-size;
+        stroke-color: root.tint;
+        stroke-w: root.opt-stroke;
+    }
+    if icon-id == 5 : IconPhone {
+        x: (parent.width - root.cur-size) / 2;
+        y: (parent.height - root.cur-size) / 2;
+        width: root.cur-size;
+        height: root.cur-size;
+        stroke-color: root.tint;
+        stroke-w: root.opt-stroke;
+    }
+    if icon-id == 6 : IconRefresh {
+        x: (parent.width - root.cur-size) / 2;
+        y: (parent.height - root.cur-size) / 2;
+        width: root.cur-size;
+        height: root.cur-size;
+        stroke-color: root.tint;
+        stroke-w: root.opt-stroke;
+    }
+    if icon-id == 7 : IconBolt {
+        x: (parent.width - root.cur-size) / 2;
+        y: (parent.height - root.cur-size) / 2;
+        width: root.cur-size;
+        height: root.cur-size;
+        stroke-color: root.tint;
+        stroke-w: root.opt-stroke;
+    }
+    if icon-id == 8 : IconCpu {
+        x: (parent.width - root.cur-size) / 2;
+        y: (parent.height - root.cur-size) / 2;
+        width: root.cur-size;
+        height: root.cur-size;
+        stroke-color: root.tint;
+        stroke-w: root.opt-stroke;
+    }
+    if icon-id == 9 : IconLock {
+        x: (parent.width - root.cur-size) / 2;
+        y: (parent.height - root.cur-size) / 2;
+        width: root.cur-size;
+        height: root.cur-size;
+        stroke-color: root.tint;
+        stroke-w: root.opt-stroke;
+    }
+    if icon-id == 10 : IconTray {
+        x: (parent.width - root.cur-size) / 2;
+        y: (parent.height - root.cur-size) / 2;
+        width: root.cur-size;
+        height: root.cur-size;
+        stroke-color: root.tint;
+        stroke-w: root.opt-stroke;
+    }
+    if icon-id == 11 : IconArrowUpRight {
+        x: (parent.width - root.cur-size) / 2;
+        y: (parent.height - root.cur-size) / 2;
+        width: root.cur-size;
+        height: root.cur-size;
+        stroke-color: root.tint;
+        stroke-w: root.opt-stroke;
+    }
+    if icon-id == 12 : IconPower {
+        x: (parent.width - root.cur-size) / 2;
+        y: (parent.height - root.cur-size) / 2;
+        width: root.cur-size;
+        height: root.cur-size;
+        stroke-color: root.tint;
+        stroke-w: root.opt-stroke;
+    }
 }

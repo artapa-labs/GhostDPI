@@ -13,36 +13,30 @@ component StepDot inherits HorizontalLayout {
     VerticalLayout {
         alignment: center;
         Rectangle {
-            width: 24px;
-            height: 24px;
-            border-radius: 12px;
-            background: Theme.border-soft;
-
-            Rectangle {
-                x: 0px;
-                y: 0px;
-                width: 24px;
-                height: 24px;
-                border-radius: 12px;
-                background: Theme.accent-edge-gradient;
-                opacity: num <= current ? 1.0 : 0.0;
-                animate opacity { duration: 180ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
-            }
+            width: 26px;
+            height: 26px;
+            border-radius: 13px;
+            background: num == current ? Theme.rim-emerald-orbit
+                : num < current ? Theme.border-accent
+                : Theme.border-soft;
+            drop-shadow-blur: num == current ? 12px : 0px;
+            drop-shadow-color: num == current ? #10B98155 : transparent;
+            animate drop-shadow-color { duration: 180ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
 
             Rectangle {
                 x: 1px;
                 y: 1px;
-                width: 22px;
-                height: 22px;
-                border-radius: 11px;
+                width: 24px;
+                height: 24px;
+                border-radius: 12px;
                 background: num < current ? Theme.accent-2
                     : num == current ? Theme.accent-soft
                     : Theme.well;
                 animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
 
                 if num < current : IconCheck {
-                    x: 4px;
-                    y: 4px;
+                    x: 5px;
+                    y: 5px;
                     width: 14px;
                     height: 14px;
                     stroke-color: Theme.accent-on;
@@ -53,7 +47,7 @@ component StepDot inherits HorizontalLayout {
                     width: parent.width;
                     height: parent.height;
                     text: num;
-                    color: num == current ? Theme.positive : Theme.text-muted;
+                    color: num == current ? Theme.text-key : Theme.text-muted;
                     font-family: Theme.font-ui;
                     font-size: 11.5px;
                     font-weight: 600;
@@ -67,7 +61,7 @@ component StepDot inherits HorizontalLayout {
 
     Text {
         text: label;
-        color: num <= current ? Theme.text-primary : Theme.text-muted;
+        color: num <= current ? Theme.text-key : Theme.text-muted;
         font-family: Theme.font-ui;
         font-size: 12.5px;
         font-weight: num == current ? 600 : 500;
@@ -82,97 +76,108 @@ component GoalOption inherits Rectangle {
     in property <bool> selected: false;
     callback clicked();
 
-    border-radius: Theme.r-inner;
-    background: ta.has-hover ? Theme.border-hover : Theme.border-soft;
-    animate background { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    border-radius: 14px;
+    background: root.selected ? Theme.glass-card-accent-fill
+        : ta.pressed ? Theme.glass-btn-pressed
+        : ta.has-hover ? Theme.glass-card-hover
+        : Theme.glass-card-fill;
+    border-width: 1px;
+    border-color: root.selected ? Theme.border-accent
+        : ta.has-hover ? Theme.border-hover
+        : Theme.border-soft;
+    drop-shadow-blur: root.selected ? 20px : 10px;
+    drop-shadow-offset-y: root.selected ? 6px : 3px;
+    drop-shadow-color: root.selected ? #10B9812A : #00000060;
+    animate border-color { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
 
-    // Uniform 1px smooth diagonal emerald sheen when selected
     Rectangle {
-        x: 0px;
-        y: 0px;
-        width: parent.width;
-        height: parent.height;
-        border-radius: Theme.r-inner;
-        background: Theme.accent-edge-gradient;
-        opacity: root.selected ? 1.0 : 0.0;
-        animate opacity { duration: 170ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
-    }
-
-    VerticalLayout {
-        padding: 1px;
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        border-radius: 13px;
+        clip: true;
 
         Rectangle {
-            border-radius: Theme.r-inner - 1px;
-            background: selected ? Theme.accent-soft
-                : ta.pressed ? Theme.well-pressed
-                : ta.has-hover ? Theme.well-hover
-                : Theme.well;
-            animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: root.selected ? Theme.glass-top-sheen-emerald : Theme.glass-top-sheen;
+            opacity: root.selected ? 0.95 : 0.6;
+        }
+    }
 
-            ta := TouchArea {
-                mouse-cursor: pointer;
-                clicked => { root.clicked(); }
-            }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 12px;
+        alignment: space-between;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
 
             HorizontalLayout {
-                padding: 14px;
-                spacing: 12px;
-                alignment: space-between;
+                spacing: 8px;
+                alignment: start;
 
-                VerticalLayout {
-                    horizontal-stretch: 1;
-                    spacing: 4px;
-
-                    HorizontalLayout {
-                        spacing: 8px;
-                        alignment: start;
-
-                        Text {
-                            text: root.title;
-                            color: Theme.text-primary;
-                            font-family: Theme.font-ui;
-                            font-size: 13.5px;
-                            font-weight: 600;
-                            vertical-alignment: center;
-                        }
-
-                        if root.tag != "" : VerticalLayout {
-                            alignment: center;
-                            StatusPill {
-                                label: root.tag;
-                                tone: 0;
-                            }
-                        }
-                    }
-
-                    Text {
-                        text: root.desc;
-                        color: Theme.text-secondary;
-                        font-family: Theme.font-ui;
-                        font-size: 12px;
-                        wrap: word-wrap;
-                    }
+                Text {
+                    text: root.title;
+                    color: Theme.text-key;
+                    font-family: Theme.font-ui;
+                    font-size: 13.5px;
+                    font-weight: 600;
+                    vertical-alignment: center;
                 }
 
-                VerticalLayout {
+                if root.tag != "" : VerticalLayout {
                     alignment: center;
-                    Rectangle {
-                        width: 18px;
-                        height: 18px;
-                        border-radius: 9px;
-                        background: selected ? Theme.accent-1 : Theme.border-hover;
-                        animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
-
-                        Rectangle {
-                            x: 1px;
-                            y: 1px;
-                            width: 16px;
-                            height: 16px;
-                            border-radius: 8px;
-                            background: selected ? Theme.accent-2 : Theme.well;
-                            animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
-                        }
+                    StatusPill {
+                        label: root.tag;
+                        tone: 0;
                     }
+                }
+            }
+
+            Text {
+                text: root.desc;
+                color: Theme.text-secondary;
+                font-family: Theme.font-ui;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 10px;
+                background: selected ? Theme.accent-soft : Theme.well;
+                border-width: 1.5px;
+                border-color: selected ? Theme.accent-1 : Theme.border-hover;
+                drop-shadow-blur: selected ? 8px : 0px;
+                drop-shadow-color: selected ? #34D39988 : transparent;
+                animate border-color { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+                Rectangle {
+                    x: 5px;
+                    y: 5px;
+                    width: 10px;
+                    height: 10px;
+                    border-radius: 5px;
+                    background: Theme.accent-1;
+                    opacity: selected ? 1.0 : 0.0;
+                    animate opacity { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
                 }
             }
         }
@@ -204,8 +209,11 @@ export component WizardView inherits Rectangle {
         height: 100%;
 
         VerticalLayout {
-            padding: 28px;
-            spacing: 18px;
+            padding-top: 82px;
+            padding-left: 26px;
+            padding-right: 26px;
+            padding-bottom: 22px;
+            spacing: 12px;
             alignment: start;
 
             // Header
@@ -213,24 +221,27 @@ export component WizardView inherits Rectangle {
                 spacing: 4px;
                 Text {
                     text: is-tr ? "Kurulum ve Onarım Sihirbazı" : "Setup and Repair Wizard";
-                    color: Theme.text-primary;
+                    color: Theme.text-key;
                     font-family: Theme.font-ui;
-                    font-size: 20px;
+                    font-size: 21px;
                     font-weight: 600;
                 }
                 Text {
                     text: is-tr
                         ? "Teknik terimlerle uğraşmadan bağlantına en uygun ayarı otomatik bulup kurar."
                         : "Automatically measures your line and sets up the best configuration with zero guesswork.";
-                    color: Theme.text-secondary;
+                    color: Theme.text-sub;
                     font-family: Theme.font-ui;
                     font-size: 13px;
                     wrap: word-wrap;
                 }
             }
 
-            // 4-step indicator bar
+            // 4-step liquid-glass indicator bar
             GhostCard {
+                radius: 16px;
+                show-foot-line: true;
+
                 HorizontalLayout {
                     padding: 14px;
                     spacing: 18px;
@@ -245,20 +256,22 @@ export component WizardView inherits Rectangle {
 
             // STEP 1: D2 Consent & Transparency
             if root.step == 1 : GhostCard {
+                show-foot-line: true;
+
                 VerticalLayout {
                     padding: 22px;
                     spacing: 14px;
 
                     Text {
                         text: is-tr ? "GhostDPI bilgisayarında tam olarak ne yapar?" : "What exactly does GhostDPI do on your PC?";
-                        color: Theme.text-primary;
+                        color: Theme.text-key;
                         font-family: Theme.font-ui;
                         font-size: 15.5px;
                         font-weight: 600;
                     }
 
                     VerticalLayout {
-                        spacing: 10px;
+                        spacing: 11px;
                         HorizontalLayout {
                             spacing: 10px;
                             VerticalLayout {
@@ -339,6 +352,7 @@ export component WizardView inherits Rectangle {
                         spacing: 10px;
                         alignment: start;
                         PrimaryButton {
+                            icon-id: 0;
                             label: is-tr ? "Anladım, Devam Et" : "I Understand, Continue";
                             clicked => { root.accept-consent(); }
                         }
@@ -346,15 +360,15 @@ export component WizardView inherits Rectangle {
                 }
             }
 
-            // STEP 2: Beginner DNS Goal Picker (flat top-level options, no nested cards)
+            // STEP 2: Beginner DNS Goal Picker (flat top-level liquid-glass options)
             if root.step == 2 : VerticalLayout {
-                spacing: 10px;
+                spacing: 8px;
 
                 VerticalLayout {
                     spacing: 3px;
                     Text {
                         text: is-tr ? "Şifreli DNS için neye öncelik veriyorsun?" : "What do you want from Encrypted DNS?";
-                        color: Theme.text-primary;
+                        color: Theme.text-key;
                         font-family: Theme.font-ui;
                         font-size: 15.5px;
                         font-weight: 600;
@@ -412,7 +426,7 @@ export component WizardView inherits Rectangle {
                 }
 
                 HorizontalLayout {
-                    padding-top: 4px;
+                    padding-top: 6px;
                     spacing: 10px;
                     alignment: start;
 
@@ -422,6 +436,7 @@ export component WizardView inherits Rectangle {
                     }
 
                     PrimaryButton {
+                        icon-id: 1;
                         label: is-tr ? "Ölçümü ve Kurulumu Başlat" : "Start Measuring & Install";
                         enabled: !root.busy;
                         clicked => { root.start-install(root.selected-goal); }
@@ -432,15 +447,17 @@ export component WizardView inherits Rectangle {
             // STEP 3: Live Automatic Measurement & Installation
             if root.step == 3 : GhostCard {
                 accented: true;
+                show-foot-line: true;
+
                 VerticalLayout {
                     padding: 24px;
                     spacing: 16px;
 
                     Text {
                         text: is-tr ? "Bağlantın ölçülüyor ve hizmet kuruluyor..." : "Measuring your connection and installing service...";
-                        color: Theme.text-primary;
+                        color: Theme.text-key;
                         font-family: Theme.font-ui;
-                        font-size: 16px;
+                        font-size: 16.5px;
                         font-weight: 600;
                     }
 
@@ -453,11 +470,13 @@ export component WizardView inherits Rectangle {
                         wrap: word-wrap;
                     }
 
-                    // Smooth progress bar
+                    // Glowing emerald progress bar
                     Rectangle {
-                        height: 8px;
-                        border-radius: 4px;
+                        height: 9px;
+                        border-radius: 5px;
                         background: Theme.well;
+                        border-width: 1px;
+                        border-color: Theme.border-soft;
                         clip: true;
 
                         Rectangle {
@@ -467,6 +486,8 @@ export component WizardView inherits Rectangle {
                             width: parent.width * Math.max(0.04, Math.min(1.0, root.progress));
                             border-radius: 4px;
                             background: Theme.accent-gradient;
+                            drop-shadow-blur: 10px;
+                            drop-shadow-color: #34D39999;
                             animate width { duration: 180ms; easing: ease-out; }
                         }
                     }
@@ -487,6 +508,7 @@ export component WizardView inherits Rectangle {
             if root.step == 4 : GhostCard {
                 accented: root.result-error == "";
                 card-border: root.result-error != "" ? Theme.danger-ring : Theme.border-soft;
+                show-foot-line: true;
 
                 VerticalLayout {
                     padding: 24px;
@@ -507,7 +529,7 @@ export component WizardView inherits Rectangle {
                             text: root.result-error != ""
                                 ? (is-tr ? "Kurulum tamamlanamadı." : "Setup could not finish.")
                                 : (root.result-headline != "" ? root.result-headline : (is-tr ? "Hazırsın! GhostDPI çalışıyor." : "All set! GhostDPI is running."));
-                            color: root.result-error != "" ? Theme.danger : Theme.text-primary;
+                            color: root.result-error != "" ? Theme.danger : Theme.text-key;
                             font-family: Theme.font-ui;
                             font-size: 17px;
                             font-weight: 600;
@@ -526,37 +548,31 @@ export component WizardView inherits Rectangle {
 
                     if root.has-hosts-pin-warn : Rectangle {
                         border-radius: Theme.r-inner;
-                        background: Theme.warning-ring;
+                        background: Theme.warning-bg;
+                        border-width: 1px;
+                        border-color: Theme.warning-ring;
 
-                        VerticalLayout {
-                            padding: 1px;
-                            Rectangle {
-                                border-radius: Theme.r-inner - 1px;
-                                background: Theme.warning-bg;
+                        HorizontalLayout {
+                            padding: 12px;
+                            spacing: 12px;
+                            alignment: space-between;
 
-                                HorizontalLayout {
-                                    padding: 12px;
-                                    spacing: 12px;
-                                    alignment: space-between;
+                            Text {
+                                horizontal-stretch: 1;
+                                text: root.hosts-pin-warn-text;
+                                color: Theme.warning;
+                                font-family: Theme.font-ui;
+                                font-size: 12px;
+                                vertical-alignment: center;
+                                wrap: word-wrap;
+                            }
 
-                                    Text {
-                                        horizontal-stretch: 1;
-                                        text: root.hosts-pin-warn-text;
-                                        color: Theme.warning;
-                                        font-family: Theme.font-ui;
-                                        font-size: 12px;
-                                        vertical-alignment: center;
-                                        wrap: word-wrap;
-                                    }
-
-                                    VerticalLayout {
-                                        alignment: center;
-                                        SecondaryButton {
-                                            label: is-tr ? "Hosts Aç" : "Open Hosts";
-                                            compact: true;
-                                            clicked => { root.open-hosts(); }
-                                        }
-                                    }
+                            VerticalLayout {
+                                alignment: center;
+                                SecondaryButton {
+                                    label: is-tr ? "Hosts Aç" : "Open Hosts";
+                                    compact: true;
+                                    clicked => { root.open-hosts(); }
                                 }
                             }
                         }
@@ -584,6 +600,7 @@ export component WizardView inherits Rectangle {
                         }
 
                         PrimaryButton {
+                            icon-id: 0;
                             label: is-tr ? "Genel Bakışa Dön" : "Go To Overview";
                             clicked => { root.finish-wizard(); }
                         }

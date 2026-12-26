@@ -61,37 +61,35 @@ export component DiagnosticsView inherits Rectangle {
     VerticalLayout {
         width: 100%;
         height: 100%;
-        padding: 28px;
-        spacing: 14px;
+        padding-top: 84px;
+        padding-left: 26px;
+        padding-right: 26px;
+        padding-bottom: 18px;
+        spacing: 13px;
 
-        // Top Title + 3 Clean Sub-Section Chips (zero marathon scrolling!)
-        HorizontalLayout {
-            spacing: 12px;
-            alignment: space-between;
-
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: 3px;
-                Text {
-                    text: is-tr ? "Tanılama ve Gelişmiş Ayarlar" : "Diagnostics and Advanced Controls";
-                    color: Theme.text-primary;
-                    font-family: Theme.font-ui;
-                    font-size: 20px;
-                    font-weight: 600;
-                    wrap: word-wrap;
-                }
-                Text {
-                    text: is-tr
-                        ? "Ağ sağlığını tek tıkla denetle, gelişmiş v2.0 DPI yöntemlerini ayarla veya 32 KB günlüğü ara."
-                        : "Inspect network health with one-click fixes, tune v2.0 DPI methods, or search the 32 KB log.";
-                    color: Theme.text-secondary;
-                    font-family: Theme.font-ui;
-                    font-size: 12.5px;
-                    wrap: word-wrap;
-                }
+        // Top Title
+        VerticalLayout {
+            spacing: 3px;
+            Text {
+                text: is-tr ? "Tanılama ve Gelişmiş Ayarlar" : "Diagnostics and Advanced Controls";
+                color: Theme.text-key;
+                font-family: Theme.font-ui;
+                font-size: 20px;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+            Text {
+                text: is-tr
+                    ? "Ağ sağlığını tek tıkla denetle, gelişmiş v2.0 DPI yöntemlerini ayarla veya 32 KB günlüğü ara."
+                    : "Inspect network health with one-click fixes, tune v2.0 DPI methods, or search the 32 KB log.";
+                color: Theme.text-sub;
+                font-family: Theme.font-ui;
+                font-size: 12.5px;
+                wrap: word-wrap;
             }
         }
 
+        // Sub-Section Glass Filter Bar
         HorizontalLayout {
             spacing: 8px;
             alignment: start;
@@ -116,573 +114,577 @@ export component DiagnosticsView inherits Rectangle {
             }
         }
 
-        ScrollView {
+        Rectangle {
             vertical-stretch: 1;
-            width: 100%;
+            background: transparent;
+            clip: true;
 
-            VerticalLayout {
-                padding-right: 10px;
-                spacing: 16px;
-                alignment: start;
+            ScrollView {
+                width: 100%;
+                height: 100%;
 
-                // SUB-TAB 0: Diagnostics + Language + Tray + Updates + Uninstall
-                if root.sub-tab == 0 : GhostCard {
-                    VerticalLayout {
-                        padding: 20px;
-                        spacing: 12px;
+                VerticalLayout {
+                    padding-top: 6px;
+                    padding-bottom: 12px;
+                    padding-right: 10px;
+                    spacing: 14px;
+                    alignment: start;
 
-                        HorizontalLayout {
+                    // SUB-TAB 0: Diagnostics + Language + Tray + Updates + Uninstall
+                    if root.sub-tab == 0 : GhostCard {
+                        show-foot-line: true;
+
+                        VerticalLayout {
+                            padding: 20px;
                             spacing: 12px;
-                            alignment: space-between;
 
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                spacing: 2px;
-                                Text {
-                                    text: is-tr ? "Sistem ve Ağ Tanılaması" : "System and Network Diagnostics";
-                                    color: Theme.text-primary;
-                                    font-family: Theme.font-ui;
-                                    font-size: 15.5px;
-                                    font-weight: 600;
-                                    wrap: word-wrap;
-                                }
-                                Text {
-                                    text: is-tr
-                                        ? "DNS çakışması, hosts sabitlemesi, çakışan DPI araçları ve Windows ağ ayarlarını denetler."
-                                        : "Checks DNS bypass conflicts, hosts-file pins, conflicting DPI tools, and Windows TCP health.";
-                                    color: Theme.text-secondary;
-                                    font-family: Theme.font-ui;
-                                    font-size: 12px;
-                                    wrap: word-wrap;
-                                }
-                            }
+                            HorizontalLayout {
+                                spacing: 12px;
+                                alignment: space-between;
 
-                            VerticalLayout {
-                                alignment: center;
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    PrimaryButton {
-                                        label: root.running-diag
-                                            ? (is-tr ? "Denetleniyor..." : "Checking...")
-                                            : (is-tr ? "Tanılamayı Çalıştır" : "Run Diagnostics");
-                                        enabled: !root.running-diag && !root.busy;
-                                        clicked => { root.run-diagnostics(); }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 2px;
+                                    Text {
+                                        text: is-tr ? "Sistem ve Ağ Tanılaması" : "System and Network Diagnostics";
+                                        color: Theme.text-key;
+                                        font-family: Theme.font-ui;
+                                        font-size: 15.5px;
+                                        font-weight: 600;
+                                        wrap: word-wrap;
                                     }
-                                    VerticalLayout {
-                                        alignment: center;
-                                        SecondaryButton {
-                                            label: is-tr ? "Raporu Kopyala" : "Copy Report";
-                                            enabled: root.diag-items.length > 0;
-                                            clicked => { root.copy-diag-report(); }
-                                        }
+                                    Text {
+                                        text: is-tr
+                                            ? "DNS çakışması, hosts sabitlemesi, çakışan DPI araçları ve Windows ağ ayarlarını denetler."
+                                            : "Checks DNS bypass conflicts, hosts-file pins, conflicting DPI tools, and Windows TCP health.";
+                                        color: Theme.text-secondary;
+                                        font-family: Theme.font-ui;
+                                        font-size: 12px;
+                                        wrap: word-wrap;
                                     }
                                 }
-                            }
-                        }
 
-                        if root.diag-feedback != "" : Text {
-                            text: root.diag-feedback;
-                            color: Theme.positive;
-                            font-family: Theme.font-ui;
-                            font-size: 12px;
-                        }
-
-                        if root.diag-items.length == 0 : Text {
-                            text: is-tr
-                                ? "Sorun yaşıyorsan 'Tanılamayı Çalıştır' butonuna bas; sonuçlar tek tıkla onarım önerileriyle burada listelenir."
-                                : "Click 'Run Diagnostics' to inspect your line and reveal one-click repairs for any issues found.";
-                            color: Theme.text-muted;
-                            font-family: Theme.font-ui;
-                            font-size: 12.5px;
-                            wrap: word-wrap;
-                        }
-
-                        for item in root.diag-items : Rectangle {
-                            border-radius: Theme.r-inner;
-                            background: item.severity == 0 ? Theme.border-soft
-                                : item.severity == 1 ? Theme.warning-ring
-                                : item.severity == 2 ? Theme.danger-ring
-                                : Theme.border-soft;
-
-                            VerticalLayout {
-                                padding: 1px;
-                                Rectangle {
-                                    border-radius: Theme.r-inner - 1px;
-                                    background: Theme.well;
-
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
                                     HorizontalLayout {
-                                        padding: 12px;
-                                        spacing: 10px;
-                                        alignment: space-between;
-
-                                        HorizontalLayout {
-                                            horizontal-stretch: 1;
-                                            spacing: 10px;
-
-                                            VerticalLayout {
-                                                padding-top: 2px;
-                                                alignment: start;
-                                                if item.severity == 0 : IconCheck {}
-                                                if item.severity == 1 : IconAlert { stroke-color: Theme.warning; }
-                                                if item.severity == 2 : IconAlert { stroke-color: Theme.danger; }
-                                            }
-
-                                            VerticalLayout {
-                                                horizontal-stretch: 1;
-                                                spacing: 2px;
-                                                Text {
-                                                    text: item.title;
-                                                    color: Theme.text-primary;
-                                                    font-family: Theme.font-ui;
-                                                    font-size: 13px;
-                                                    font-weight: 600;
-                                                }
-                                                Text {
-                                                    text: item.detail;
-                                                    color: Theme.text-secondary;
-                                                    font-family: Theme.font-ui;
-                                                    font-size: 12px;
-                                                    wrap: word-wrap;
-                                                }
-                                            }
+                                        spacing: 8px;
+                                        PrimaryButton {
+                                            icon-id: 3;
+                                            label: root.running-diag
+                                                ? (is-tr ? "Denetleniyor..." : "Checking...")
+                                                : (is-tr ? "Tanılamayı Çalıştır" : "Run Diagnostics");
+                                            enabled: !root.running-diag && !root.busy;
+                                            clicked => { root.run-diagnostics(); }
                                         }
-
-                                        if item.has-repair : VerticalLayout {
+                                        VerticalLayout {
                                             alignment: center;
                                             SecondaryButton {
-                                                compact: true;
-                                                label: item.repair-label;
-                                                enabled: !root.busy;
-                                                clicked => { root.run-repair(item.repair-idx); }
+                                                label: is-tr ? "Raporu Kopyala" : "Copy Report";
+                                                enabled: root.diag-items.length > 0;
+                                                clicked => { root.copy-diag-report(); }
                                             }
                                         }
                                     }
                                 }
                             }
-                        }
-                    }
-                }
 
-                if root.sub-tab == 0 : GhostCard {
-                    VerticalLayout {
-                        padding: 20px;
-                        spacing: 14px;
-
-                        HorizontalLayout {
-                            spacing: 10px;
-                            alignment: space-between;
-                            Text {
-                                text: is-tr ? "Arayüz Dili" : "Interface Language";
-                                color: Theme.text-primary;
-                                font-size: 13.5px;
-                                font-weight: 500;
-                                vertical-alignment: center;
-                            }
-                            HorizontalLayout {
-                                spacing: 6px;
-                                FilterChip { label: is-tr ? "Otomatik" : "Auto"; selected: lang-pref == "auto"; clicked => { root.set-lang-pref("auto"); } }
-                                FilterChip { label: "Türkçe"; selected: lang-pref == "tr"; clicked => { root.set-lang-pref("tr"); } }
-                                FilterChip { label: "English"; selected: lang-pref == "en"; clicked => { root.set-lang-pref("en"); } }
-                            }
-                        }
-
-                        Divider {}
-
-                        HorizontalLayout {
-                            spacing: 10px;
-                            alignment: space-between;
-
-                            HorizontalLayout {
-                                spacing: 8px;
-                                VerticalLayout {
-                                    alignment: center;
-                                    SecondaryButton {
-                                        label: is-tr ? "Sistem Tepsisini Aç" : "Launch System Tray";
-                                        clicked => { root.launch-tray(); }
-                                    }
-                                }
-                                VerticalLayout {
-                                    alignment: center;
-                                    SecondaryButton {
-                                        label: root.update-checking
-                                            ? (is-tr ? "Denetleniyor..." : "Checking...")
-                                            : (is-tr ? "Güncelleme Kontrol Et" : "Check Updates");
-                                        enabled: !root.update-checking && !root.busy;
-                                        clicked => { root.check-updates(); }
-                                    }
-                                }
-                                if root.update-available : VerticalLayout {
-                                    alignment: center;
-                                    PrimaryButton {
-                                        label: is-tr ? "Güncellemeyi Kur" : "Install Update";
-                                        enabled: !root.busy;
-                                        clicked => { root.install-update(); }
-                                    }
-                                }
+                            if root.diag-feedback != "" : Text {
+                                text: root.diag-feedback;
+                                color: Theme.positive;
+                                font-family: Theme.font-ui;
+                                font-size: 12px;
                             }
 
-                            VerticalLayout {
-                                alignment: center;
-                                DangerButton {
-                                    label: is-tr ? "GhostDPI'ı Kaldır" : "Uninstall GhostDPI";
-                                    enabled: !root.busy;
-                                    clicked => { root.uninstall-app(); }
-                                }
-                            }
-                        }
-
-                        if root.update-status != "" : Text {
-                            text: root.update-status;
-                            color: root.update-available ? Theme.positive : Theme.text-secondary;
-                            font-size: 12px;
-                            wrap: word-wrap;
-                        }
-                    }
-                }
-
-                // SUB-TAB 1: Engine & DPI (v2.0) Presets + Toggles
-                if root.sub-tab == 1 : GhostCard {
-                    VerticalLayout {
-                        padding: 20px;
-                        spacing: 12px;
-
-                        HorizontalLayout {
-                            spacing: 10px;
-                            alignment: space-between;
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                spacing: 2px;
-                                Text {
-                                    text: is-tr ? "Gelişmiş v2.0 Motor Seçenekleri" : "Advanced v2.0 Engine Options";
-                                    color: Theme.text-primary;
-                                    font-family: Theme.font-ui;
-                                    font-size: 15px;
-                                    font-weight: 600;
-                                }
-                                Text {
-                                    text: is-tr
-                                        ? "Zorlu ISS filtrelerine karşı TCP MD5 sahte paket, 3 parçalı bölme ve özel SNI ayarları."
-                                        : "TCP MD5 decoys, 3-part SNI split, HTTP hostcase, and custom decoy SNI for strict ISPs.";
-                                    color: Theme.text-secondary;
-                                    font-family: Theme.font-ui;
-                                    font-size: 12px;
-                                    wrap: word-wrap;
-                                }
-                            }
-                            if root.manual-strategy : VerticalLayout {
-                                alignment: center;
-                                SecondaryButton {
-                                    compact: true;
-                                    label: is-tr ? "Otomatiğe Dön" : "Return To Auto";
-                                    enabled: !root.busy;
-                                    clicked => { root.reset-auto-strategy(); }
-                                }
-                            }
-                        }
-
-                        HorizontalLayout {
-                            spacing: 12px;
-                            alignment: space-between;
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                Text { text: is-tr ? "QUIC (HTTP/3) Engelleme" : "QUIC (HTTP/3) Blocking"; color: Theme.text-primary; font-size: 13px; font-weight: 500; }
-                                Text { text: is-tr ? "Tarayıcıları DPI korumalı TCP 443'e geçirir (önerilen)." : "Falls back browsers to DPI-protected TCP 443 (recommended)."; color: Theme.text-muted; font-size: 11.5px; wrap: word-wrap; }
-                            }
-                            VerticalLayout {
-                                alignment: center;
-                                ToggleSwitch { checked: root.quic-enabled; enabled: !root.busy; toggled => { root.toggle-quic(); } }
-                            }
-                        }
-
-                        HorizontalLayout {
-                            spacing: 12px;
-                            alignment: space-between;
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                Text { text: is-tr ? "TCP MD5 Sahte Paket (--fake-md5sig)" : "TCP MD5 Decoy Option (--fake-md5sig)"; color: Theme.text-primary; font-size: 13px; font-weight: 500; }
-                                Text { text: is-tr ? "Sahte paketlere RFC 2385 MD5 seçeneği ekler; bozuk checksum filtreleyen ISS'lerde etkilidir." : "Adds RFC 2385 TCP MD5 option to decoys; effective when ISPs drop bad-checksum packets."; color: Theme.text-muted; font-size: 11.5px; wrap: word-wrap; }
-                            }
-                            VerticalLayout {
-                                alignment: center;
-                                ToggleSwitch { checked: root.fake-md5sig; enabled: !root.busy; toggled => { root.toggle-md5sig(); } }
-                            }
-                        }
-
-                        HorizontalLayout {
-                            spacing: 12px;
-                            alignment: space-between;
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                Text { text: is-tr ? "3 Parçalı İstek Bölme (--split-multi)" : "3-Part Request Split (--split-multi)"; color: Theme.text-primary; font-size: 13px; font-weight: 500; }
-                                Text { text: is-tr ? "ClientHello isteğini hem baştan hem SNI ortasından 3 parçaya böler." : "Splits ClientHello at header and inside SNI into 3 out-of-order segments."; color: Theme.text-muted; font-size: 11.5px; wrap: word-wrap; }
-                            }
-                            VerticalLayout {
-                                alignment: center;
-                                ToggleSwitch { checked: root.split-multi; enabled: !root.busy; toggled => { root.toggle-split-multi(); } }
-                            }
-                        }
-
-                        HorizontalLayout {
-                            spacing: 12px;
-                            alignment: space-between;
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                Text { text: is-tr ? "HTTP Host Karıştırma (--http-hostcase)" : "HTTP Host Case Swap (--http-hostcase)"; color: Theme.text-primary; font-size: 13px; font-weight: 500; }
-                                Text { text: is-tr ? "Düz HTTP (port 80) isteklerinde 'Host:' başlığını 'hOsT:' yapar." : "Mutates plain HTTP port-80 'Host:' header to 'hOsT:' in place."; color: Theme.text-muted; font-size: 11.5px; wrap: word-wrap; }
-                            }
-                            VerticalLayout {
-                                alignment: center;
-                                ToggleSwitch { checked: root.http-hostcase; enabled: !root.busy; toggled => { root.toggle-http-hostcase(); } }
-                            }
-                        }
-
-                        HorizontalLayout {
-                            spacing: 10px;
-                            InputWell {
-                                horizontal-stretch: 2;
-                                text <=> root.fake-sni;
-                                mono: true;
-                                placeholder: is-tr ? "Özel sahte SNI (varsayılan: www.w3.org)" : "Custom decoy SNI (default: www.w3.org)";
-                            }
-                            InputWell {
-                                width: 110px;
-                                text <=> root.ttl-text;
-                                mono: true;
-                                placeholder: "TTL (0=oto)";
-                            }
-                            SecondaryButton {
-                                label: is-tr ? "Kaydet ve Uygula" : "Save & Apply";
-                                enabled: !root.busy;
-                                clicked => { root.apply-advanced-extras(root.fake-sni, root.ttl-text); }
-                            }
-                        }
-
-                        if root.adv-feedback != "" : Text {
-                            text: root.adv-feedback;
-                            color: Theme.positive;
-                            font-family: Theme.font-ui;
-                            font-size: 12px;
-                        }
-
-                        Divider {}
-
-                        Text {
-                            text: is-tr ? "Hazır Yöntemler (Elle Seçim)" : "Strategy Presets (Manual Selection)";
-                            color: Theme.text-primary;
-                            font-family: Theme.font-ui;
-                            font-size: 14px;
-                            font-weight: 600;
-                        }
-
-                        for s in root.strategies : Rectangle {
-                            border-radius: Theme.r-field;
-                            background: Theme.border-soft;
-
-                            // Smooth uniform 1px emerald sheen when strategy is selected
-                            Rectangle {
-                                x: 0px;
-                                y: 0px;
-                                width: parent.width;
-                                height: parent.height;
-                                border-radius: Theme.r-field;
-                                background: Theme.accent-edge-gradient;
-                                opacity: s.active ? 1.0 : 0.0;
-                                animate opacity { duration: 170ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                            if root.diag-items.length == 0 : Text {
+                                text: is-tr
+                                    ? "Sorun yaşıyorsan 'Tanılamayı Çalıştır' butonuna bas; sonuçlar tek tıkla onarım önerileriyle burada listelenir."
+                                    : "Click 'Run Diagnostics' to inspect your line and reveal one-click repairs for any issues found.";
+                                color: Theme.text-muted;
+                                font-family: Theme.font-ui;
+                                font-size: 12.5px;
+                                wrap: word-wrap;
                             }
 
-                            VerticalLayout {
-                                padding: 1px;
-                                Rectangle {
-                                    border-radius: Theme.r-field - 1px;
-                                    background: s.active ? Theme.accent-soft : Theme.well;
-                                    animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                            for item in root.diag-items : Rectangle {
+                                border-radius: Theme.r-inner;
+                                background: item.severity == 1 ? Theme.warning-bg
+                                    : item.severity == 2 ? Theme.danger-bg
+                                    : Theme.well;
+                                border-width: 1px;
+                                border-color: item.severity == 1 ? Theme.warning-ring
+                                    : item.severity == 2 ? Theme.danger-ring
+                                    : Theme.border-soft;
+
+                                HorizontalLayout {
+                                    padding: 12px;
+                                    spacing: 10px;
+                                    alignment: space-between;
 
                                     HorizontalLayout {
-                                        padding-left: 12px;
-                                        padding-right: 10px;
-                                        padding-top: 9px;
-                                        padding-bottom: 9px;
+                                        horizontal-stretch: 1;
                                         spacing: 10px;
-                                        alignment: space-between;
+
+                                        VerticalLayout {
+                                            padding-top: 2px;
+                                            alignment: start;
+                                            if item.severity == 0 : IconCheck {}
+                                            if item.severity == 1 : IconAlert { stroke-color: Theme.warning; }
+                                            if item.severity == 2 : IconAlert { stroke-color: Theme.danger; }
+                                        }
 
                                         VerticalLayout {
                                             horizontal-stretch: 1;
-                                            spacing: 1px;
+                                            spacing: 2px;
                                             Text {
-                                                text: s.name;
-                                                color: Theme.text-primary;
+                                                text: item.title;
+                                                color: Theme.text-key;
                                                 font-family: Theme.font-ui;
-                                                font-size: 12.5px;
+                                                font-size: 13px;
                                                 font-weight: 600;
                                             }
                                             Text {
-                                                text: s.desc;
+                                                text: item.detail;
                                                 color: Theme.text-secondary;
                                                 font-family: Theme.font-ui;
-                                                font-size: 11.5px;
+                                                font-size: 12px;
                                                 wrap: word-wrap;
                                             }
                                         }
+                                    }
 
-                                        VerticalLayout {
-                                            alignment: center;
-                                            if s.active : StatusPill {
-                                                label: is-tr ? "Seçili" : "Selected";
-                                                tone: 0;
-                                            }
-                                            if !s.active : SecondaryButton {
-                                                compact: true;
-                                                label: is-tr ? "Seç" : "Select";
-                                                enabled: !root.busy;
-                                                clicked => { root.select-strategy(s.index); }
-                                            }
+                                    if item.has-repair : VerticalLayout {
+                                        alignment: center;
+                                        SecondaryButton {
+                                            compact: true;
+                                            label: item.repair-label;
+                                            enabled: !root.busy;
+                                            clicked => { root.run-repair(item.repair-idx); }
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                // SUB-TAB 2: Temporary Manual Mode + Searchable 32 KB Engine Log
-                if root.sub-tab == 2 : GhostCard {
-                    VerticalLayout {
-                        padding: 20px;
-                        spacing: 12px;
+                    if root.sub-tab == 0 : GhostCard {
+                        VerticalLayout {
+                            padding: 20px;
+                            spacing: 14px;
 
-                        HorizontalLayout {
-                            spacing: 10px;
-                            alignment: space-between;
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                spacing: 2px;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                alignment: space-between;
                                 Text {
-                                    text: is-tr ? "Geçici Çalıştır ve 32 KB Günlük" : "Temporary Mode and 32 KB Engine Log";
-                                    color: Theme.text-primary;
-                                    font-family: Theme.font-ui;
-                                    font-size: 15.5px;
-                                    font-weight: 600;
-                                    wrap: word-wrap;
+                                    text: is-tr ? "Arayüz Dili" : "Interface Language";
+                                    color: Theme.text-key;
+                                    font-size: 13.5px;
+                                    font-weight: 500;
+                                    vertical-alignment: center;
                                 }
-                                Text {
-                                    text: is-tr
-                                        ? "Hizmet kurmadan motoru anlık deneyebilir veya servis günlüğünde arama yapıp panoya kopyalayabilirsin."
-                                        : "Run the engine temporarily with no service install, or search and copy the 32 KB engine log.";
-                                    color: Theme.text-secondary;
-                                    font-family: Theme.font-ui;
-                                    font-size: 12px;
-                                    wrap: word-wrap;
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    FilterChip { label: is-tr ? "Otomatik" : "Auto"; selected: lang-pref == "auto"; clicked => { root.set-lang-pref("auto"); } }
+                                    FilterChip { label: "Türkçe"; selected: lang-pref == "tr"; clicked => { root.set-lang-pref("tr"); } }
+                                    FilterChip { label: "English"; selected: lang-pref == "en"; clicked => { root.set-lang-pref("en"); } }
                                 }
                             }
 
-                            VerticalLayout {
-                                alignment: center;
+                            Divider {}
+
+                            HorizontalLayout {
+                                spacing: 10px;
+                                alignment: space-between;
+
                                 HorizontalLayout {
                                     spacing: 8px;
-                                    PrimaryButton {
-                                        label: root.manual-running
-                                            ? (is-tr ? "Geçici Modu Durdur" : "Stop Temp Mode")
-                                            : (is-tr ? "Geçici Başlat" : "Run Temporarily");
-                                        enabled: !root.busy;
-                                        clicked => { root.toggle-manual-mode(); }
-                                    }
                                     VerticalLayout {
                                         alignment: center;
                                         SecondaryButton {
-                                            label: is-tr ? "Yenile" : "Refresh";
-                                            clicked => { root.refresh-logs(); }
+                                            icon-id: 10;
+                                            label: is-tr ? "Sistem Tepsisini Aç" : "Launch System Tray";
+                                            clicked => { root.launch-tray(); }
                                         }
                                     }
                                     VerticalLayout {
                                         alignment: center;
                                         SecondaryButton {
-                                            label: is-tr ? "Tümünü Kopyala" : "Copy All";
-                                            clicked => { root.copy-logs(); }
+                                            icon-id: 6;
+                                            label: root.update-checking
+                                                ? (is-tr ? "Denetleniyor..." : "Checking...")
+                                                : (is-tr ? "Güncelleme Kontrol Et" : "Check Updates");
+                                            enabled: !root.update-checking && !root.busy;
+                                            clicked => { root.check-updates(); }
+                                        }
+                                    }
+                                    if root.update-available : VerticalLayout {
+                                        alignment: center;
+                                        PrimaryButton {
+                                            label: is-tr ? "Güncellemeyi Kur" : "Install Update";
+                                            enabled: !root.busy;
+                                            clicked => { root.install-update(); }
                                         }
                                     }
                                 }
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    DangerButton {
+                                        label: is-tr ? "GhostDPI'ı Kaldır" : "Uninstall GhostDPI";
+                                        enabled: !root.busy;
+                                        clicked => { root.uninstall-app(); }
+                                    }
+                                }
+                            }
+
+                            if root.update-status != "" : Text {
+                                text: root.update-status;
+                                color: root.update-available ? Theme.positive : Theme.text-secondary;
+                                font-size: 12px;
+                                wrap: word-wrap;
                             }
                         }
+                    }
 
-                        HorizontalLayout {
-                            spacing: 10px;
+                    // SUB-TAB 1: Engine & DPI (v2.0) Presets + Toggles
+                    if root.sub-tab == 1 : GhostCard {
+                        show-foot-line: true;
 
-                            InputWell {
-                                horizontal-stretch: 1;
-                                text <=> root.log-search;
-                                mono: true;
-                                placeholder: is-tr ? "Günlük içinde ara (ör. warning, dns, desync)..." : "Filter log lines (e.g. warning, dns, desync)...";
-                                accepted => { root.filter-logs(root.log-search); }
-                                edited(q) => { root.filter-logs(q); }
-                            }
+                        VerticalLayout {
+                            padding: 20px;
+                            spacing: 12px;
 
-                            VerticalLayout {
-                                alignment: center;
-                                SecondaryButton {
-                                    compact: true;
-                                    label: is-tr ? "Filtrele" : "Filter";
-                                    clicked => { root.filter-logs(root.log-search); }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                alignment: space-between;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 2px;
+                                    Text {
+                                        text: is-tr ? "Gelişmiş v2.0 Motor Seçenekleri" : "Advanced v2.0 Engine Options";
+                                        color: Theme.text-key;
+                                        font-family: Theme.font-ui;
+                                        font-size: 15px;
+                                        font-weight: 600;
+                                    }
+                                    Text {
+                                        text: is-tr
+                                            ? "Zorlu ISS filtrelerine karşı TCP MD5 sahte paket, 3 parçalı bölme ve özel SNI ayarları."
+                                            : "TCP MD5 decoys, 3-part SNI split, HTTP hostcase, and custom decoy SNI for strict ISPs.";
+                                        color: Theme.text-secondary;
+                                        font-family: Theme.font-ui;
+                                        font-size: 12px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                                if root.manual-strategy : VerticalLayout {
+                                    alignment: center;
+                                    SecondaryButton {
+                                        compact: true;
+                                        label: is-tr ? "Otomatiğe Dön" : "Return To Auto";
+                                        enabled: !root.busy;
+                                        clicked => { root.reset-auto-strategy(); }
+                                    }
                                 }
                             }
 
                             HorizontalLayout {
-                                horizontal-stretch: 0;
-                                spacing: 8px;
-                                Text {
-                                    text: is-tr ? "Canlı akış" : "Live feed";
-                                    color: Theme.text-secondary;
-                                    font-size: 12px;
-                                    vertical-alignment: center;
+                                spacing: 12px;
+                                alignment: space-between;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text { text: is-tr ? "QUIC (HTTP/3) Engelleme" : "QUIC (HTTP/3) Blocking"; color: Theme.text-primary; font-size: 13px; font-weight: 500; }
+                                    Text { text: is-tr ? "Tarayıcıları DPI korumalı TCP 443'e geçirir (önerilen)." : "Falls back browsers to DPI-protected TCP 443 (recommended)."; color: Theme.text-muted; font-size: 11.5px; wrap: word-wrap; }
                                 }
                                 VerticalLayout {
                                     alignment: center;
-                                    ToggleSwitch {
-                                        checked: root.manual-verbose;
-                                        enabled: !root.manual-running;
-                                        toggled => { root.toggle-manual-verbose(); }
-                                    }
+                                    ToggleSwitch { checked: root.quic-enabled; enabled: !root.busy; toggled => { root.toggle-quic(); } }
                                 }
                             }
-                        }
 
-                        Rectangle {
-                            height: 310px;
-                            border-radius: Theme.r-inner;
-                            background: Theme.border-soft;
+                            HorizontalLayout {
+                                spacing: 12px;
+                                alignment: space-between;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text { text: is-tr ? "TCP MD5 Sahte Paket (--fake-md5sig)" : "TCP MD5 Decoy Option (--fake-md5sig)"; color: Theme.text-primary; font-size: 13px; font-weight: 500; }
+                                    Text { text: is-tr ? "Sahte paketlere RFC 2385 MD5 seçeneği ekler; bozuk checksum filtreleyen ISS'lerde etkilidir." : "Adds RFC 2385 TCP MD5 option to decoys; effective when ISPs drop bad-checksum packets."; color: Theme.text-muted; font-size: 11.5px; wrap: word-wrap; }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    ToggleSwitch { checked: root.fake-md5sig; enabled: !root.busy; toggled => { root.toggle-md5sig(); } }
+                                }
+                            }
 
-                            VerticalLayout {
-                                padding: 1px;
-                                Rectangle {
-                                    border-radius: Theme.r-inner - 1px;
-                                    background: Theme.stage-base;
-                                    clip: true;
+                            HorizontalLayout {
+                                spacing: 12px;
+                                alignment: space-between;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text { text: is-tr ? "3 Parçalı İstek Bölme (--split-multi)" : "3-Part Request Split (--split-multi)"; color: Theme.text-primary; font-size: 13px; font-weight: 500; }
+                                    Text { text: is-tr ? "ClientHello isteğini hem baştan hem SNI ortasından 3 parçaya böler." : "Splits ClientHello at header and inside SNI into 3 out-of-order segments."; color: Theme.text-muted; font-size: 11.5px; wrap: word-wrap; }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    ToggleSwitch { checked: root.split-multi; enabled: !root.busy; toggled => { root.toggle-split-multi(); } }
+                                }
+                            }
 
-                                    ScrollView {
-                                        width: 100%;
-                                        height: 100%;
-                                        VerticalLayout {
-                                            padding: 12px;
-                                            Text {
-                                                text: root.log-content != "" ? root.log-content
-                                                    : (is-tr ? "Günlük dosyası henüz boş." : "Engine log is currently empty.");
-                                                color: Theme.text-secondary;
-                                                font-family: Theme.font-mono;
-                                                font-size: 11.5px;
-                                                wrap: word-wrap;
-                                            }
+                            HorizontalLayout {
+                                spacing: 12px;
+                                alignment: space-between;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text { text: is-tr ? "HTTP Host Karıştırma (--http-hostcase)" : "HTTP Host Case Swap (--http-hostcase)"; color: Theme.text-primary; font-size: 13px; font-weight: 500; }
+                                    Text { text: is-tr ? "Düz HTTP (port 80) isteklerinde 'Host:' başlığını 'hOsT:' yapar." : "Mutates plain HTTP port-80 'Host:' header to 'hOsT:' in place."; color: Theme.text-muted; font-size: 11.5px; wrap: word-wrap; }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    ToggleSwitch { checked: root.http-hostcase; enabled: !root.busy; toggled => { root.toggle-http-hostcase(); } }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 10px;
+                                InputWell {
+                                    horizontal-stretch: 2;
+                                    text <=> root.fake-sni;
+                                    mono: true;
+                                    placeholder: is-tr ? "Özel sahte SNI (varsayılan: www.w3.org)" : "Custom decoy SNI (default: www.w3.org)";
+                                }
+                                InputWell {
+                                    width: 110px;
+                                    text <=> root.ttl-text;
+                                    mono: true;
+                                    placeholder: "TTL (0=oto)";
+                                }
+                                SecondaryButton {
+                                    label: is-tr ? "Kaydet ve Uygula" : "Save & Apply";
+                                    enabled: !root.busy;
+                                    clicked => { root.apply-advanced-extras(root.fake-sni, root.ttl-text); }
+                                }
+                            }
+
+                            if root.adv-feedback != "" : Text {
+                                text: root.adv-feedback;
+                                color: Theme.positive;
+                                font-family: Theme.font-ui;
+                                font-size: 12px;
+                            }
+
+                            Divider {}
+
+                            Text {
+                                text: is-tr ? "Hazır Yöntemler (Elle Seçim)" : "Strategy Presets (Manual Selection)";
+                                color: Theme.text-key;
+                                font-family: Theme.font-ui;
+                                font-size: 14px;
+                                font-weight: 600;
+                            }
+
+                            for s in root.strategies : Rectangle {
+                                border-radius: 12px;
+                                background: s.active ? Theme.accent-soft : Theme.well;
+                                border-width: 1px;
+                                border-color: s.active ? Theme.border-accent : Theme.border-soft;
+                                drop-shadow-blur: s.active ? 12px : 0px;
+                                drop-shadow-color: s.active ? #10B98126 : transparent;
+                                animate background { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+                                animate border-color { duration: 160ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+                                HorizontalLayout {
+                                    padding-left: 13px;
+                                    padding-right: 11px;
+                                    padding-top: 10px;
+                                    padding-bottom: 10px;
+                                    spacing: 10px;
+                                    alignment: space-between;
+
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        spacing: 2px;
+                                        Text {
+                                            text: s.name;
+                                            color: Theme.text-key;
+                                            font-family: Theme.font-ui;
+                                            font-size: 12.5px;
+                                            font-weight: 600;
+                                        }
+                                        Text {
+                                            text: s.desc;
+                                            color: Theme.text-secondary;
+                                            font-family: Theme.font-ui;
+                                            font-size: 11.5px;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+
+                                    VerticalLayout {
+                                        alignment: center;
+                                        if s.active : StatusPill {
+                                            label: is-tr ? "Seçili" : "Selected";
+                                            tone: 0;
+                                        }
+                                        if !s.active : SecondaryButton {
+                                            compact: true;
+                                            label: is-tr ? "Seç" : "Select";
+                                            enabled: !root.busy;
+                                            clicked => { root.select-strategy(s.index); }
                                         }
                                     }
                                 }
                             }
                         }
+                    }
 
-                        if root.copy-feedback != "" : Text {
-                            text: root.copy-feedback;
-                            color: Theme.positive;
-                            font-size: 12px;
+                    // SUB-TAB 2: Temporary Manual Mode + Searchable 32 KB Engine Log
+                    if root.sub-tab == 2 : GhostCard {
+                        show-foot-line: true;
+
+                        VerticalLayout {
+                            padding: 20px;
+                            spacing: 12px;
+
+                            HorizontalLayout {
+                                spacing: 10px;
+                                alignment: space-between;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 2px;
+                                    Text {
+                                        text: is-tr ? "Geçici Çalıştır ve 32 KB Günlük" : "Temporary Mode and 32 KB Engine Log";
+                                        color: Theme.text-key;
+                                        font-family: Theme.font-ui;
+                                        font-size: 15.5px;
+                                        font-weight: 600;
+                                        wrap: word-wrap;
+                                    }
+                                    Text {
+                                        text: is-tr
+                                            ? "Hizmet kurmadan motoru anlık deneyebilir veya servis günlüğünde arama yapıp panoya kopyalayabilirsin."
+                                            : "Run the engine temporarily with no service install, or search and copy the 32 KB engine log.";
+                                        color: Theme.text-secondary;
+                                        font-family: Theme.font-ui;
+                                        font-size: 12px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        PrimaryButton {
+                                            icon-id: 12;
+                                            label: root.manual-running
+                                                ? (is-tr ? "Geçici Modu Durdur" : "Stop Temp Mode")
+                                                : (is-tr ? "Geçici Başlat" : "Run Temporarily");
+                                            enabled: !root.busy;
+                                            clicked => { root.toggle-manual-mode(); }
+                                        }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            SecondaryButton {
+                                                icon-id: 6;
+                                                label: is-tr ? "Yenile" : "Refresh";
+                                                clicked => { root.refresh-logs(); }
+                                            }
+                                        }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            SecondaryButton {
+                                                label: is-tr ? "Tümünü Kopyala" : "Copy All";
+                                                clicked => { root.copy-logs(); }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 10px;
+
+                                InputWell {
+                                    horizontal-stretch: 1;
+                                    text <=> root.log-search;
+                                    mono: true;
+                                    placeholder: is-tr ? "Günlük içinde ara (ör. warning, dns, desync)..." : "Filter log lines (e.g. warning, dns, desync)...";
+                                    accepted => { root.filter-logs(root.log-search); }
+                                    edited(q) => { root.filter-logs(q); }
+                                }
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    SecondaryButton {
+                                        compact: true;
+                                        label: is-tr ? "Filtrele" : "Filter";
+                                        clicked => { root.filter-logs(root.log-search); }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    horizontal-stretch: 0;
+                                    spacing: 8px;
+                                    Text {
+                                        text: is-tr ? "Canlı akış" : "Live feed";
+                                        color: Theme.text-secondary;
+                                        font-size: 12px;
+                                        vertical-alignment: center;
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        ToggleSwitch {
+                                            checked: root.manual-verbose;
+                                            enabled: !root.manual-running;
+                                            toggled => { root.toggle-manual-verbose(); }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                height: 300px;
+                                border-radius: Theme.r-inner;
+                                background: Theme.stage-base;
+                                border-width: 1px;
+                                border-color: Theme.border-soft;
+                                clip: true;
+
+                                ScrollView {
+                                    width: 100%;
+                                    height: 100%;
+                                    VerticalLayout {
+                                        padding: 12px;
+                                        Text {
+                                            text: root.log-content != "" ? root.log-content
+                                                : (is-tr ? "Günlük dosyası henüz boş." : "Engine log is currently empty.");
+                                            color: Theme.text-secondary;
+                                            font-family: Theme.font-mono;
+                                            font-size: 11.5px;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                }
+                            }
+
+                            if root.copy-feedback != "" : Text {
+                                text: root.copy-feedback;
+                                color: Theme.positive;
+                                font-size: 12px;
+                            }
                         }
                     }
                 }
+            }
+
+            // Soft scroll-edge top gradient fade
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: 16px;
+                background: @linear-gradient(180deg, #060606C8 0%, #06060600 100%);
             }
         }
     }

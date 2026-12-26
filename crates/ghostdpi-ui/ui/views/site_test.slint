@@ -31,15 +31,18 @@ export component SiteTestView inherits Rectangle {
     VerticalLayout {
         width: 100%;
         height: 100%;
-        padding: 28px;
-        spacing: 16px;
+        padding-top: 84px;
+        padding-left: 26px;
+        padding-right: 26px;
+        padding-bottom: 20px;
+        spacing: 14px;
 
         // Header
         VerticalLayout {
             spacing: 3px;
             Text {
                 text: is-tr ? "Site Testi ve Alan Adı Listeleri" : "Site Tester and Domain Lists";
-                color: Theme.text-primary;
+                color: Theme.text-key;
                 font-family: Theme.font-ui;
                 font-size: 20px;
                 font-weight: 600;
@@ -48,17 +51,19 @@ export component SiteTestView inherits Rectangle {
                 text: is-tr
                     ? "Bir sitenin neden açılmadığını anlık analiz et veya bankacılık gibi hassas siteleri DPI işleminden hariç tut."
                     : "Diagnose why a specific website fails to open, or exclude sensitive domains like banking portals.";
-                color: Theme.text-secondary;
+                color: Theme.text-sub;
                 font-family: Theme.font-ui;
                 font-size: 12.5px;
                 wrap: word-wrap;
             }
         }
 
-        // Instant Site Tester Card
+        // Instant Site Tester Glass Card
         GhostCard {
+            show-foot-line: true;
+
             VerticalLayout {
-                padding: 20px;
+                padding: 18px;
                 spacing: 12px;
 
                 HorizontalLayout {
@@ -74,6 +79,7 @@ export component SiteTestView inherits Rectangle {
                         }
                     }
                     PrimaryButton {
+                        icon-id: 3;
                         label: root.testing
                             ? (is-tr ? "Test Ediliyor..." : "Testing...")
                             : (is-tr ? "Siteyi Test Et" : "Test Site");
@@ -84,61 +90,55 @@ export component SiteTestView inherits Rectangle {
 
                 if root.has-test-result : Rectangle {
                     border-radius: Theme.r-inner;
-                    background: test-tone == 0 ? Theme.positive-ring
+                    background: test-tone == 0 ? Theme.positive-bg
+                        : test-tone == 1 ? Theme.warning-bg
+                        : test-tone == 2 ? Theme.danger-bg
+                        : Theme.well;
+                    border-width: 1px;
+                    border-color: test-tone == 0 ? Theme.positive-ring
                         : test-tone == 1 ? Theme.warning-ring
                         : test-tone == 2 ? Theme.danger-ring
                         : Theme.border-soft;
 
                     VerticalLayout {
-                        padding: 1px;
-                        Rectangle {
-                            border-radius: Theme.r-inner - 1px;
-                            background: test-tone == 0 ? Theme.positive-bg
-                                : test-tone == 1 ? Theme.warning-bg
-                                : test-tone == 2 ? Theme.danger-bg
-                                : Theme.well;
-
-                            VerticalLayout {
-                                padding: 14px;
-                                spacing: 4px;
-                                Text {
-                                    text: root.test-title;
-                                    color: test-tone == 0 ? Theme.positive
-                                        : test-tone == 1 ? Theme.warning
-                                        : test-tone == 2 ? Theme.danger
-                                        : Theme.text-primary;
-                                    font-family: Theme.font-ui;
-                                    font-size: 13.5px;
-                                    font-weight: 600;
-                                    wrap: word-wrap;
-                                }
-                                Text {
-                                    text: root.test-detail;
-                                    color: Theme.text-primary;
-                                    font-family: Theme.font-ui;
-                                    font-size: 12.5px;
-                                    wrap: word-wrap;
-                                }
-                                if root.test-meta != "" : Text {
-                                    text: root.test-meta;
-                                    color: Theme.text-muted;
-                                    font-family: Theme.font-mono;
-                                    font-size: 11.5px;
-                                    wrap: word-wrap;
-                                }
-                            }
+                        padding: 14px;
+                        spacing: 4px;
+                        Text {
+                            text: root.test-title;
+                            color: test-tone == 0 ? Theme.positive
+                                : test-tone == 1 ? Theme.warning
+                                : test-tone == 2 ? Theme.danger
+                                : Theme.text-key;
+                            font-family: Theme.font-ui;
+                            font-size: 13.5px;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: root.test-detail;
+                            color: Theme.text-primary;
+                            font-family: Theme.font-ui;
+                            font-size: 12.5px;
+                            wrap: word-wrap;
+                        }
+                        if root.test-meta != "" : Text {
+                            text: root.test-meta;
+                            color: Theme.text-muted;
+                            font-family: Theme.font-mono;
+                            font-size: 11.5px;
+                            wrap: word-wrap;
                         }
                     }
                 }
             }
         }
 
-        // Domain Lists Card (stretches vertically so ScrollView shows all domains cleanly!)
+        // Domain Lists Glass Card
         GhostCard {
             vertical-stretch: 1;
 
             VerticalLayout {
-                padding: 20px;
+                padding: 18px;
                 spacing: 12px;
 
                 HorizontalLayout {
@@ -150,7 +150,7 @@ export component SiteTestView inherits Rectangle {
                         spacing: 2px;
                         Text {
                             text: is-tr ? "Kapsam ve Hariç Tutma Listesi" : "Scope and Exclusion List";
-                            color: Theme.text-primary;
+                            color: Theme.text-key;
                             font-family: Theme.font-ui;
                             font-size: 14.5px;
                             font-weight: 600;
@@ -169,6 +169,7 @@ export component SiteTestView inherits Rectangle {
                     }
 
                     VerticalLayout {
+                        horizontal-stretch: 0;
                         alignment: center;
                         HorizontalLayout {
                             spacing: 6px;
@@ -192,7 +193,7 @@ export component SiteTestView inherits Rectangle {
                 }
 
                 HorizontalLayout {
-                    spacing: 10px;
+                    spacing: 9px;
                     InputWell {
                         horizontal-stretch: 1;
                         text <=> root.domain-input;
@@ -212,6 +213,7 @@ export component SiteTestView inherits Rectangle {
                         }
                     }
                     if list-mode != "include" : SecondaryButton {
+                        icon-id: 9;
                         label: is-tr ? "Banka ve e-Devlet Ekle" : "Add TR Banks & e-Devlet";
                         enabled: !root.busy;
                         clicked => { root.add-turkish-bank-pack(); }
@@ -232,7 +234,7 @@ export component SiteTestView inherits Rectangle {
                     width: 100%;
 
                     VerticalLayout {
-                        spacing: 6px;
+                        spacing: 7px;
                         padding-right: 8px;
                         alignment: start;
 
@@ -247,46 +249,50 @@ export component SiteTestView inherits Rectangle {
                         }
 
                         for dom[idx] in root.active-domains : Rectangle {
-                            height: 36px;
+                            height: 38px;
                             border-radius: Theme.r-field;
-                            background: Theme.border-soft;
+                            background: Theme.well;
+                            border-width: 1px;
+                            border-color: Theme.border-soft;
 
                             HorizontalLayout {
-                                padding: 1px;
-                                Rectangle {
-                                    border-radius: Theme.r-field - 1px;
-                                    background: Theme.well;
+                                padding-left: 12px;
+                                padding-right: 7px;
+                                alignment: space-between;
 
-                                    HorizontalLayout {
-                                        padding-left: 11px;
-                                        padding-right: 7px;
-                                        alignment: space-between;
+                                Text {
+                                    text: dom;
+                                    color: Theme.text-primary;
+                                    font-family: Theme.font-mono;
+                                    font-size: 12.5px;
+                                    vertical-alignment: center;
+                                }
 
-                                        Text {
-                                            text: dom;
-                                            color: Theme.text-primary;
-                                            font-family: Theme.font-mono;
-                                            font-size: 12.5px;
-                                            vertical-alignment: center;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 28px;
+                                        height: 28px;
+                                        border-radius: 8px;
+                                        background: del-ta.has-hover ? Theme.danger-bg : transparent;
+                                        border-width: del-ta.has-hover ? 1px : 0px;
+                                        border-color: del-ta.has-hover ? Theme.danger-ring : transparent;
+                                        animate background { duration: 140ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+                                        del-ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.remove-domain(idx); }
                                         }
 
-                                        VerticalLayout {
-                                            alignment: center;
-                                            Rectangle {
-                                                width: 26px;
-                                                height: 26px;
-                                                border-radius: 7px;
-                                                background: del-ta.has-hover ? Theme.danger-bg : transparent;
-                                                del-ta := TouchArea {
-                                                    mouse-cursor: pointer;
-                                                    clicked => { root.remove-domain(idx); }
-                                                }
-                                                IconClose {
-                                                    x: 6px;
-                                                    y: 6px;
-                                                    stroke-color: del-ta.has-hover ? Theme.danger : Theme.text-muted;
-                                                }
-                                            }
+                                        property <length> x-sz: del-ta.has-hover ? 16px : 13.5px;
+                                        animate x-sz { duration: 150ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+                                        IconClose {
+                                            x: (parent.width - parent.x-sz) / 2;
+                                            y: (parent.height - parent.x-sz) / 2;
+                                            width: parent.x-sz;
+                                            height: parent.x-sz;
+                                            stroke-color: del-ta.has-hover ? Theme.danger : Theme.text-muted;
                                         }
                                     }
                                 }

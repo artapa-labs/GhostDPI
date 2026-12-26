@@ -1,7 +1,8 @@
-# Draws GhostDPI's mark (the geometry of assets\logo.svg) with GDI+ and writes app\ghostdpi.ico,
-# assets\logo-256.png and the setup's images: assets\setup-side-*.png (the Finished page's left
-# panel) and assets\setup-small-*.png (the inner pages' corner). The outputs are committed; run
-# this again only after changing the mark. Copyright (c) 2026 Artapa. MIT License (LICENSE).
+# Draws GhostDPI's liquid-glass mark (the geometry of assets\logo.svg) with GDI+ (4x supersampled)
+# and writes app\ghostdpi.ico, assets\logo-256.png and the setup's images: assets\setup-side-*.png
+# (the Finished page's left panel) and assets\setup-small-*.png (the inner pages' corner). The
+# outputs are committed; run this again only after changing the mark. Copyright (c) 2026 Artapa.
+# MIT License (LICENSE).
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $root   = Split-Path $PSScriptRoot -Parent
@@ -14,15 +15,20 @@ function Get-Color([string]$Hex, [int]$Alpha = 255) {
     [Drawing.Color]::FromArgb($Alpha, [Drawing.ColorTranslator]::FromHtml($Hex))
 }
 
+function Get-StopColor($Stop) {
+    $a = if ($Stop.Count -ge 3) { [int]$Stop[2] } else { 255 }
+    Get-Color $Stop[1] $a
+}
+
 # A linear gradient that keeps its end colours past the ends, as SVG does (GDI+ would repeat it).
 function New-Gradient([float]$X1, [float]$Y1, [float]$X2, [float]$Y2, [object[]]$Stops) {
     $dx = $X2 - $X1; $dy = $Y2 - $Y1
     $p1 = New-Object Drawing.PointF(($X1 - $dx), ($Y1 - $dy))
     $p2 = New-Object Drawing.PointF(($X2 + $dx), ($Y2 + $dy))
-    $first = Get-Color $Stops[0][1]; $last = Get-Color $Stops[-1][1]
+    $first = Get-StopColor $Stops[0]; $last = Get-StopColor $Stops[-1]
     $brush = New-Object Drawing.Drawing2D.LinearGradientBrush($p1, $p2, $first, $last)
     $colors = @($first); $pos = @([float]0)
-    foreach ($s in $Stops) { $colors += Get-Color $s[1]; $pos += [float](($s[0] + 1) / 3) }
+    foreach ($s in $Stops) { $colors += Get-StopColor $s; $pos += [float](($s[0] + 1) / 3) }
     $colors += $last; $pos += [float]1
     $blend = New-Object Drawing.Drawing2D.ColorBlend($colors.Count)
     $blend.Colors = $colors; $blend.Positions = $pos
@@ -51,21 +57,64 @@ function New-Shield {
     return $p
 }
 
-# The tile, ring, gap, shield and packet bars, Size pixels wide, at the current origin.
-function Draw-Mark([Drawing.Graphics]$G, [float]$Size) {
+# The liquid-glass tile, backlight, dual-corner specular bezel, emerald ring, obsidian gap,
+# shield and split-packet bars, Size pixels wide, at the current origin.
+function Draw-Mark([Drawing.Graphics]$G, [float]$Size, [int]$TargetPx = 256) {
     $state = $G.Save()
     $G.ScaleTransform($Size / 1000, $Size / 1000)
-    $dark = New-Object Drawing.SolidBrush (Get-Color '#181818')
-    $G.FillPath($dark, (New-RoundRect 0 0 1000 1000 225))
+
+    $tileRect = New-RoundRect 16 16 968 968 228
+    $tileBrush = New-Gradient 180 80 820 940 @(@(0, '#171f1b'), @(0.52, '#0c100e'), @(1, '#060807'))
+    $G.FillPath($tileBrush, $tileRect)
+
+    $domeBrush = New-Gradient 220 40 640 520 @(@(0, '#ffffff', 33), @(0.45, '#ffffff', 8), @(1, '#ffffff', 0))
+    $G.FillPath($domeBrush, $tileRect)
+
+    $G.SetClip($tileRect)
+    $glowPath = New-Object Drawing.Drawing2D.GraphicsPath
+    $glowPath.AddEllipse(80, 90, 840, 840)
+    $pgb = New-Object Drawing.Drawing2D.PathGradientBrush($glowPath)
+    $pgb.CenterPoint = New-Object Drawing.PointF(500, 510)
+    $pgb.CenterColor = Get-Color '#34d399' 68
+    $pgb.SurroundColors = @(Get-Color '#10b981' 0)
+    $pgb.FocusScales = New-Object Drawing.PointF(0.12, 0.12)
+    $G.FillPath($pgb, $glowPath)
+    $G.ResetClip()
+
+    # Optical tuning at small taskbar/titlebar icon sizes keeps the bezel and shield legible.
+    $bevelWidth = if ($TargetPx -le 24) { 34 } elseif ($TargetPx -le 48) { 26 } else { 20 }
+    $bevelInset = 16 + ($bevelWidth / 2)
+    $bevelRect  = New-RoundRect $bevelInset $bevelInset (1000 - 2 * $bevelInset) (1000 - 2 * $bevelInset) (228 - ($bevelWidth / 2))
+    $bevelBrush = New-Gradient 90 90 910 910 @(
+        @(0,    '#ffffff', 210),
+        @(0.22, '#a7f3d0', 104),
+        @(0.50, '#ffffff', 26),
+        @(0.78, '#34d399', 124),
+        @(1,    '#10b981', 200)
+    )
+    $bevelPen = New-Object Drawing.Pen($bevelBrush, $bevelWidth)
+    $G.DrawPath($bevelPen, $bevelRect)
+
+    $innerScale = if ($TargetPx -le 24) { 0.94 } else { 0.90 }
+    $G.TranslateTransform(500, 500)
+    $G.ScaleTransform($innerScale, $innerScale)
+    $G.TranslateTransform(-500, -500)
+
     $shield = New-Shield
-    $ringBrush = New-Gradient 200 160 800 840 @(@(0, '#34d399'), @(0.5, '#10b981'), @(1, '#0d9488'))
+    $ringBrush = New-Gradient 200 160 800 840 @(@(0, '#6ee7b7'), @(0.38, '#34d399'), @(0.72, '#10b981'), @(1, '#0d9488'))
     $ringPen = New-Object Drawing.Pen($ringBrush, (2 * ($Ring + $Gap))); $ringPen.LineJoin = 'Round'
     $G.FillPath($ringBrush, $shield); $G.DrawPath($ringPen, $shield)
-    $gapPen = New-Object Drawing.Pen((Get-Color '#181818'), (2 * $Gap)); $gapPen.LineJoin = 'Round'
-    $G.FillPath($dark, $shield); $G.DrawPath($gapPen, $shield)
-    $G.FillPath((New-Gradient 500 205 500 808 @(@(0, '#ffffff'), @(0.55, '#e6fff5'), @(1, '#a7f3d0'))), $shield)
+
+    $gapBrush = New-Object Drawing.SolidBrush (Get-Color '#0b110e')
+    $gapPen = New-Object Drawing.Pen((Get-Color '#0b110e'), (2 * $Gap)); $gapPen.LineJoin = 'Round'
+    $G.FillPath($gapBrush, $shield); $G.DrawPath($gapPen, $shield)
+
+    $bodyBrush = New-Gradient 500 205 500 808 @(@(0, '#ffffff'), @(0.55, '#e6fff5'), @(1, '#a7f3d0'))
+    $G.FillPath($bodyBrush, $shield)
+
+    $barBrush = New-Object Drawing.SolidBrush (Get-Color '#0a130f')
     foreach ($b in @(@(352, 424, 116), @(514, 424, 134), @(352, 514, 176), @(574, 514, 74))) {
-        $G.FillPath($dark, (New-RoundRect $b[0] $b[1] $b[2] 46 23))
+        $G.FillPath($barBrush, (New-RoundRect $b[0] $b[1] $b[2] 46 23))
     }
     $G.Restore($state)
 }
@@ -74,15 +123,24 @@ function New-Canvas([int]$W, [int]$H) {
     $bmp = New-Object Drawing.Bitmap($W, $H, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $g = [Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = 'AntiAlias'; $g.PixelOffsetMode = 'HighQuality'
-    $g.CompositingQuality = 'HighQuality'; $g.TextRenderingHint = 'AntiAlias'
+    $g.CompositingQuality = 'HighQuality'; $g.InterpolationMode = 'HighQualityBicubic'
+    $g.TextRenderingHint = 'AntiAliasGridFit'
     return $bmp, $g
 }
 
 function Get-MarkBitmap([int]$Size, [float]$Inset = 0) {
+    $ss = [Math]::Max(4, [int][Math]::Ceiling(256 / [Math]::Max(1, $Size)))
+    $ss = [Math]::Min($ss, 8)
+    $hiSize = $Size * $ss
+    $hiBmp, $hiG = New-Canvas $hiSize $hiSize
+    $hiG.TranslateTransform($hiSize * $Inset, $hiSize * $Inset)
+    Draw-Mark $hiG ($hiSize * (1 - 2 * $Inset)) $Size
+    $hiG.Dispose()
+
     $bmp, $g = New-Canvas $Size $Size
-    $g.TranslateTransform($Size * $Inset, $Size * $Inset)
-    Draw-Mark $g ($Size * (1 - 2 * $Inset))
+    $g.DrawImage($hiBmp, (New-Object Drawing.Rectangle(0, 0, $Size, $Size)))
     $g.Dispose()
+    $hiBmp.Dispose()
     return $bmp
 }
 
@@ -139,26 +197,55 @@ function Save-Icon([string]$Path, [int[]]$Sizes) {
     $bw.Close()
 }
 
-# The Finished page's left panel: the mark over a soft green glow on a dark ground, the name below.
+# The Finished page's left panel: the liquid-glass mark over an IGN-dithered Gaussian emerald/teal
+# bloom on a pure obsidian ground (zero 8-bit banding or radial clip edges), the name below.
 function Save-SideImage([int]$W, [int]$H, [string]$Path) {
-    $bmp, $g = New-Canvas $W $H
-    $g.FillRectangle((New-Gradient 0 0 0 $H @(@(0, '#222222'), @(1, '#121212'))), 0, 0, $W, $H)
-    $size = $W * 0.5; $cx = $W / 2; $cy = $H * 0.36
-    $glow = New-Object Drawing.Drawing2D.GraphicsPath
-    $r = $size * 1.25
-    $glow.AddEllipse(($cx - $r), ($cy - $r), (2 * $r), (2 * $r))
-    $pgb = New-Object Drawing.Drawing2D.PathGradientBrush($glow)
-    $pgb.CenterColor = Get-Color '#10b981' 80
-    $pgb.SurroundColors = @(Get-Color '#10b981' 0)
-    $g.FillPath($pgb, $glow)
-    $g.TranslateTransform(($cx - $size / 2), ($cy - $size / 2))
-    Draw-Mark $g $size
-    $g.ResetTransform()
+    $bmp = New-Object Drawing.Bitmap($W, $H, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $cx = $W * 0.5; $cy = $H * 0.36
+    $sigmaX = $W * 0.52; $sigmaY = $H * 0.25
+    $inv2Sx = 1.0 / (2.0 * $sigmaX * $sigmaX); $inv2Sy = 1.0 / (2.0 * $sigmaY * $sigmaY)
+    $data = $bmp.LockBits((New-Object Drawing.Rectangle(0, 0, $W, $H)), 'WriteOnly', 'Format32bppArgb')
+    $px = New-Object byte[] ($data.Stride * $H)
+    $stride = $data.Stride
+    for ($y = 0; $y -lt $H; $y++) {
+        $dy = $y - $cy
+        $dy2 = $dy * $dy * $inv2Sy
+        $yFade = 1.0 - ($y / [double]$H)
+        $rowOff = $y * $stride
+        for ($x = 0; $x -lt $W; $x++) {
+            $dx = $x - $cx
+            $g0 = [Math]::Exp(-($dx * $dx * $inv2Sx + $dy2))
+            $ign = (52.9829189 * ((0.06711056 * $x + 0.00583715 * $y) % 1.0)) % 1.0
+            $d = $ign - 0.5
+            $r = 6.0 + 3.0 * $yFade + 11.0 * $g0 + $d
+            $g = 6.0 + 6.0 * $yFade + 54.0 * $g0 + $d
+            $b = 6.0 + 4.5 * $yFade + 38.0 * $g0 + $d
+            $i = $rowOff + $x * 4
+            $px[$i]     = [byte][Math]::Min(255, [Math]::Max(0, [Math]::Round($b)))
+            $px[$i + 1] = [byte][Math]::Min(255, [Math]::Max(0, [Math]::Round($g)))
+            $px[$i + 2] = [byte][Math]::Min(255, [Math]::Max(0, [Math]::Round($r)))
+            $px[$i + 3] = 255
+        }
+    }
+    [Runtime.InteropServices.Marshal]::Copy($px, 0, $data.Scan0, $px.Length)
+    $bmp.UnlockBits($data)
+
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = 'AntiAlias'; $g.PixelOffsetMode = 'HighQuality'
+    $g.CompositingQuality = 'HighQuality'; $g.InterpolationMode = 'HighQualityBicubic'
+    $g.TextRenderingHint = 'AntiAliasGridFit'
+    $size = [int][Math]::Round($W * 0.52)
+    $markBmp = Get-MarkBitmap $size
+    $g.DrawImage($markBmp, [int][Math]::Round($cx - $size / 2), [int][Math]::Round($cy - $size / 2), $size, $size)
+    $markBmp.Dispose()
     $font = New-Object Drawing.Font('Segoe UI Semibold', ($W * 0.105), [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Pixel)
     $fmt = New-Object Drawing.StringFormat
     $fmt.Alignment = 'Center'
     $g.DrawString('GhostDPI', $font, (New-Object Drawing.SolidBrush (Get-Color '#f5f5f5')),
         (New-Object Drawing.RectangleF(0, ($cy + $size / 2 + $W * 0.09), $W, ($W * 0.2))), $fmt)
+    $subFont = New-Object Drawing.Font('Segoe UI', ($W * 0.055), [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Pixel)
+    $g.DrawString('by Artapa', $subFont, (New-Object Drawing.SolidBrush (Get-Color '#8E9994')),
+        (New-Object Drawing.RectangleF(0, ($cy + $size / 2 + $W * 0.22), $W, ($W * 0.12))), $fmt)
     $g.Dispose()
     $bmp.Save($Path, [Drawing.Imaging.ImageFormat]::Png)
     $bmp.Dispose()
