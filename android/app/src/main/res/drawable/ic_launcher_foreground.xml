@@ -5,7 +5,7 @@
     android:height="108dp"
     android:viewportWidth="1000"
     android:viewportHeight="1000">
-    <!-- Scaled safely inside the 66% adaptive icon safe zone -->
+    <!-- Scaled safely inside the 66% adaptive icon safe zone (matching assets/logo.svg) -->
     <group
         android:pivotX="500"
         android:pivotY="500"
@@ -14,7 +14,7 @@
         <!-- Emerald-to-teal outer shield halo ring -->
         <path
             android:pathData="M500,205 C592,244 680,268 748,282 V492 C748,644 644,748 500,808 C356,748 252,644 252,492 V282 C320,268 408,244 500,205 Z"
-            android:strokeWidth="220"
+            android:strokeWidth="230"
             android:strokeLineJoin="round">
             <aapt:attr name="android:strokeColor">
                 <gradient
@@ -23,18 +23,19 @@
                     android:startX="200"
                     android:startY="160"
                     android:type="linear">
-                    <item android:color="#34D399" android:offset="0.0" />
-                    <item android:color="#10B981" android:offset="0.5" />
+                    <item android:color="#6EE7B7" android:offset="0.0" />
+                    <item android:color="#34D399" android:offset="0.38" />
+                    <item android:color="#10B981" android:offset="0.72" />
                     <item android:color="#0D9488" android:offset="1.0" />
                 </gradient>
             </aapt:attr>
         </path>
-        <!-- Obsidian gap -->
+        <!-- Obsidian separation gap -->
         <path
-            android:fillColor="#060606"
+            android:fillColor="#0B110E"
             android:pathData="M500,205 C592,244 680,268 748,282 V492 C748,644 644,748 500,808 C356,748 252,644 252,492 V282 C320,268 408,244 500,205 Z"
-            android:strokeColor="#060606"
-            android:strokeWidth="96"
+            android:strokeColor="#0B110E"
+            android:strokeWidth="102"
             android:strokeLineJoin="round" />
         <!-- White-to-mint inner shield -->
         <path
@@ -54,16 +55,16 @@
         </path>
         <!-- Split-packet bars -->
         <path
-            android:fillColor="#060606"
+            android:fillColor="#0A130F"
             android:pathData="M375,424 h70 a23,23 0 0 1 0,46 h-70 a23,23 0 0 1 0,-46 z" />
         <path
-            android:fillColor="#060606"
+            android:fillColor="#0A130F"
             android:pathData="M537,424 h88 a23,23 0 0 1 0,46 h-88 a23,23 0 0 1 0,-46 z" />
         <path
-            android:fillColor="#060606"
+            android:fillColor="#0A130F"
             android:pathData="M375,514 h130 a23,23 0 0 1 0,46 h-130 a23,23 0 0 1 0,-46 z" />
         <path
-            android:fillColor="#060606"
+            android:fillColor="#0A130F"
             android:pathData="M597,514 h28 a23,23 0 0 1 0,46 h-28 a23,23 0 0 1 0,-46 z" />
     </group>
 </vector>

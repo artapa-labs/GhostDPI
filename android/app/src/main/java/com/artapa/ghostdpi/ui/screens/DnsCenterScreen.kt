@@ -33,6 +33,7 @@ import com.artapa.ghostdpi.model.GhostCatalog
 import com.artapa.ghostdpi.model.GhostConfig
 import com.artapa.ghostdpi.ui.components.EmeraldPrimaryButton
 import com.artapa.ghostdpi.ui.components.FilterPill
+import com.artapa.ghostdpi.ui.components.GlassStatusBanner
 import com.artapa.ghostdpi.ui.components.ObsidianCard
 import com.artapa.ghostdpi.ui.components.ObsidianTextField
 import com.artapa.ghostdpi.ui.components.QuietActionButton
@@ -46,6 +47,7 @@ fun DnsCenterScreen(
     providers: List<DnsProviderItem>,
     benchMap: Map<String, DnsBenchResult>,
     racing: Boolean,
+    contentPadding: PaddingValues,
     onToggleDns: (Boolean) -> Unit,
     onSelectProvider: (String) -> Unit,
     onSaveCustomDoh: (String, String) -> Unit,
@@ -74,13 +76,13 @@ fun DnsCenterScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             Column {
                 Text(
-                    text = if (isTr) "DNS Merkezi" else "DNS Center",
+                    text = if (isTr) "Şifreli DNS Merkezi" else "Encrypted DNS Center",
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 Spacer(Modifier.height(4.dp))
@@ -91,7 +93,7 @@ fun DnsCenterScreen(
                         "Pick from 23 verified encrypted DNS (DoH) providers or run a live speed race."
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = GhostColors.TextSecondary,
+                    color = GhostColors.TextSubtitle,
                 )
             }
         }
@@ -183,14 +185,12 @@ fun DnsCenterScreen(
                         val fastest = benchMap.values.filter { it.ok }.minByOrNull { it.dohMs }
                         if (fastest != null) {
                             val fastestName = GhostCatalog.findProvider(fastest.id).name
-                            Text(
+                            GlassStatusBanner(
                                 text = if (isTr) {
                                     "$okCount/${providers.size} sunucu yanıt verdi · En hızlı: $fastestName (${fastest.dohMs} ms)."
                                 } else {
                                     "$okCount/${providers.size} responded · Fastest: $fastestName (${fastest.dohMs} ms)."
                                 },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = GhostColors.Positive,
                             )
                         }
                     }

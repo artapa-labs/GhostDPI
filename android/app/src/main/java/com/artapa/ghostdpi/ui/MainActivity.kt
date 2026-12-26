@@ -18,52 +18,64 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.artapa.ghostdpi.BuildConfig
-import com.artapa.ghostdpi.R
 import com.artapa.ghostdpi.model.AutoTuneReport
 import com.artapa.ghostdpi.model.DnsBenchResult
 import com.artapa.ghostdpi.model.DpiStrategy
@@ -72,6 +84,11 @@ import com.artapa.ghostdpi.model.GhostConfig
 import com.artapa.ghostdpi.model.RuntimeState
 import com.artapa.ghostdpi.model.SettingsStore
 import com.artapa.ghostdpi.model.SiteProbeReport
+import com.artapa.ghostdpi.ui.components.GhostLogoMark
+import com.artapa.ghostdpi.ui.components.LocalMotionClock
+import com.artapa.ghostdpi.ui.components.ProvideMotionClock
+import com.artapa.ghostdpi.ui.components.WorldMapBackdrop
+import com.artapa.ghostdpi.ui.components.orbitingEmeraldBorder
 import com.artapa.ghostdpi.ui.screens.AppsSitesScreen
 import com.artapa.ghostdpi.ui.screens.DnsCenterScreen
 import com.artapa.ghostdpi.ui.screens.HomeScreen
@@ -129,10 +146,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val darkArgb = GhostColors.CanvasBg.toArgb()
+        // True transparent edge-to-edge system bars so the obsidian world map flows seamlessly
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(darkArgb),
-            navigationBarStyle = SystemBarStyle.dark(darkArgb),
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
 
         config = SettingsStore.loadConfig(this)
@@ -151,7 +168,9 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             GhostDpiTheme {
-                GhostDpiAppShell()
+                ProvideMotionClock {
+                    GhostDpiAppShell()
+                }
             }
         }
     }
@@ -338,208 +357,298 @@ class MainActivity : ComponentActivity() {
             refreshRuntimeFromStore()
         }
 
-        Scaffold(
-            containerColor = GhostColors.CanvasBg,
-            topBar = {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(GhostColors.CanvasBg)
-                        .statusBarsPadding()
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(GhostColors.WellActive)
-                                .border(1.dp, GhostColors.AccentBorderBrush, RoundedCornerShape(8.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_qs_shield),
-                                contentDescription = null,
-                                tint = GhostColors.Emerald1,
-                                modifier = Modifier.size(18.dp),
+        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        // Generous safe scroll insets so content glides cleanly under the floating frosted chrome
+        val screenPadding = PaddingValues(
+            start = 18.dp,
+            end = 18.dp,
+            top = statusTop + 72.dp,
+            bottom = navBottom + 96.dp,
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(GhostColors.CanvasBg),
+        ) {
+            // 1. Full-bleed atmospheric obsidian + dithered emerald glow + halftone world map
+            WorldMapBackdrop(
+                protectionOn = runtime.running,
+                isHome = activeTab == 0,
+            )
+
+            // 2. Scrollable content layer (glides smoothly under floating top & bottom glass veils)
+            when (activeTab) {
+                0 -> HomeScreen(
+                    config = config,
+                    runtime = runtime,
+                    privateDns = privateDns,
+                    autoTuning = autoTuning,
+                    autoTuneReport = autoTuneReport,
+                    probing = probing,
+                    probeReport = probeReport,
+                    contentPadding = screenPadding,
+                    onToggleVpn = ::toggleVpn,
+                    onAutoTune = ::runAutoTune,
+                    onProbeSite = ::runSiteProbe,
+                    onApplySuggestedStrategy = { stratId ->
+                        updateConfig { it.copy(strategy = DpiStrategy.fromId(stratId)) }
+                    },
+                    onOpenWirelessSettings = { DeviceHelpers.openWirelessSettings(this@MainActivity) },
+                    onOpenDnsTab = { activeTab = 1 },
+                    onOpenBackgroundGuide = { activeTab = 3 },
+                    onAcceptConsent = {
+                        updateConfig(reloadIfRunning = false) { it.copy(consentAccepted = true) }
+                    },
+                )
+                1 -> DnsCenterScreen(
+                    config = config,
+                    providers = GhostCatalog.DEFAULT_DNS_PROVIDERS,
+                    benchMap = benchMap,
+                    racing = racing,
+                    contentPadding = screenPadding,
+                    onToggleDns = { enabled ->
+                        updateConfig { it.copy(dnsEnabled = enabled) }
+                    },
+                    onSelectProvider = { id ->
+                        updateConfig { it.copy(dnsEnabled = true, dnsProfile = id, dnsUrl = "") }
+                    },
+                    onSaveCustomDoh = { url, bootstrap ->
+                        updateConfig {
+                            it.copy(
+                                dnsEnabled = true,
+                                dnsUrl = url,
+                                dnsBootstrap = bootstrap,
                             )
                         }
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = "GhostDPI",
-                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
-                            color = GhostColors.TextPrimary,
-                        )
-                    }
+                    },
+                    onStartRace = ::runDnsRace,
+                )
+                2 -> AppsSitesScreen(
+                    config = config,
+                    installedApps = installedApps,
+                    contentPadding = screenPadding,
+                    onToggleExcludedPackage = { pkg, excluded ->
+                        updateConfig { cur ->
+                            val next = cur.excludedPackages.toMutableList()
+                            if (excluded && !next.contains(pkg)) next.add(pkg)
+                            if (!excluded) next.remove(pkg)
+                            cur.copy(excludedPackages = next)
+                        }
+                    },
+                    onExcludeTurkishBanks = {
+                        val matches = installedApps
+                            .filter { it.isTurkishBankOrGov }
+                            .map { it.packageName }
+                        updateConfig { cur ->
+                            val merged = (cur.excludedPackages + matches).distinct()
+                            cur.copy(excludedPackages = merged)
+                        }
+                        val msg = if (isTr) {
+                            if (matches.isEmpty()) "Yüklü banka/e-Devlet uygulaması bulunamadı."
+                            else "${matches.size} banka/kamu uygulaması hariç tutuldu."
+                        } else {
+                            if (matches.isEmpty()) "No installed banking/gov apps found."
+                            else "Excluded ${matches.size} banking/gov apps."
+                        }
+                        Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                    },
+                    onSetListMode = { mode ->
+                        updateConfig { it.copy(listMode = mode) }
+                    },
+                    onAddDomain = { raw ->
+                        val clean = raw.trim().lowercase()
+                            .removePrefix("https://")
+                            .removePrefix("http://")
+                            .substringBefore("/")
+                            .trim('.')
+                        if (clean.isNotBlank()) {
+                            updateConfig { cur ->
+                                if (cur.listMode == "include") {
+                                    cur.copy(includeDomains = (cur.includeDomains + clean).distinct())
+                                } else {
+                                    cur.copy(excludeDomains = (cur.excludeDomains + clean).distinct())
+                                }
+                            }
+                        }
+                    },
+                    onRemoveDomain = { domain ->
+                        updateConfig { cur ->
+                            if (cur.listMode == "include") {
+                                cur.copy(includeDomains = cur.includeDomains - domain)
+                            } else {
+                                cur.copy(excludeDomains = cur.excludeDomains - domain)
+                            }
+                        }
+                    },
+                    onAddTurkishBankDomains = {
+                        updateConfig { cur ->
+                            cur.copy(
+                                excludeDomains = (cur.excludeDomains + GhostCatalog.TURKISH_BANK_DOMAINS).distinct(),
+                            )
+                        }
+                    },
+                )
+                3 -> SettingsScreen(
+                    config = config,
+                    ignoringBattery = ignoringBattery,
+                    logs = logs,
+                    checkingUpdate = checkingUpdate,
+                    updateResult = updateResult,
+                    contentPadding = screenPadding,
+                    onSelectStrategy = { strat -> updateConfig { it.copy(strategy = strat) } },
+                    onToggleQuic = { enabled -> updateConfig { it.copy(blockQuic = enabled) } },
+                    onToggleHttpHostcase = { enabled -> updateConfig { it.copy(httpHostcase = enabled) } },
+                    onToggleBoot = { enabled ->
+                        updateConfig(reloadIfRunning = false) { it.copy(autoStartOnBoot = enabled) }
+                    },
+                    onSetLang = { lang ->
+                        updateConfig(reloadIfRunning = false) { it.copy(lang = lang) }
+                    },
+                    onOpenBatterySettings = { DeviceHelpers.openBatterySettings(this@MainActivity) },
+                    onOpenVpnSettings = { DeviceHelpers.openVpnSettings(this@MainActivity) },
+                    onOpenOemSettings = { DeviceHelpers.openOemBackgroundSettings(this@MainActivity) },
+                    onCopyLogs = {
+                        val cm = getSystemService(ClipboardManager::class.java)
+                        val text = logs.joinToString("\n").ifBlank { "No logs." }
+                        cm?.setPrimaryClip(ClipData.newPlainText("GhostDPI Logs", text))
+                        Toast.makeText(
+                            this@MainActivity,
+                            if (isTr) "Günlük panoya kopyalandı." else "Logs copied.",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                    onCheckUpdates = ::runUpdateCheck,
+                    onOpenReleaseUrl = { url ->
+                        if (url.startsWith("https://github.com/artapa-labs/GhostDPI/")) {
+                            runCatching {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }
+                        }
+                    },
+                )
+            }
+
+            // 3. Floating Artapa translucent top header with progressive frosted fade skirt
+            GhostTopBar(
+                isTr = isTr,
+                onToggleLang = {
+                    val next = if (isTr) "en" else "tr"
+                    updateConfig(reloadIfRunning = false) { it.copy(lang = next) }
+                },
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+
+            // 4. Floating liquid-glass bottom dock over soft scroll fade veil
+            GhostBottomBar(
+                activeTab = activeTab,
+                isTr = isTr,
+                onSelect = { activeTab = it },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
+}
+
+@Composable
+private fun GhostTopBar(
+    isTr: Boolean,
+    onToggleLang: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val langInteraction = remember { MutableInteractionSource() }
+    val langPressed by langInteraction.collectIsPressedAsState()
+    val langScale by animateFloatAsState(
+        targetValue = if (langPressed) 0.95f else 1f,
+        animationSpec = tween(100, easing = FastOutSlowInEasing),
+        label = "langPillScale",
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color(0xF2060606),
+                        0.66f to Color(0xCC060807),
+                        0.86f to Color(0x66060807),
+                        1.0f to Color.Transparent,
+                    ),
+                ),
+            ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GhostLogoMark(size = 34.dp)
+                Spacer(Modifier.width(10.dp))
+                Column {
                     Text(
-                        text = "v${BuildConfig.VERSION_NAME}",
-                        style = MaterialTheme.typography.labelMedium,
+                        text = "GhostDPI",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 17.sp,
+                            lineHeight = 19.sp,
+                        ),
+                        color = GhostColors.TextPrimary,
+                    )
+                    Text(
+                        text = "by Artapa · v${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 11.sp,
+                            lineHeight = 13.sp,
+                        ),
                         color = GhostColors.TextMuted,
                     )
                 }
-            },
-            bottomBar = {
-                GhostBottomBar(
-                    activeTab = activeTab,
-                    isTr = isTr,
-                    onSelect = { activeTab = it },
-                )
-            },
-        ) { innerPadding ->
-            Box(
+            }
+
+            // Liquid-glass TR/EN language switcher pill (matching Desktop top-right header pill)
+            Row(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .background(GhostColors.CanvasBg),
+                    .graphicsLayer {
+                        scaleX = langScale
+                        scaleY = langScale
+                    }
+                    .clip(CircleShape)
+                    .background(GhostColors.GlassFloat, CircleShape)
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            listOf(Color(0x2EFFFFFF), Color(0x16FFFFFF)),
+                        ),
+                        shape = CircleShape,
+                    )
+                    .clickable(
+                        interactionSource = langInteraction,
+                        indication = null,
+                        onClick = onToggleLang,
+                    )
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                when (activeTab) {
-                    0 -> HomeScreen(
-                        config = config,
-                        runtime = runtime,
-                        privateDns = privateDns,
-                        autoTuning = autoTuning,
-                        autoTuneReport = autoTuneReport,
-                        probing = probing,
-                        probeReport = probeReport,
-                        onToggleVpn = ::toggleVpn,
-                        onAutoTune = ::runAutoTune,
-                        onProbeSite = ::runSiteProbe,
-                        onApplySuggestedStrategy = { stratId ->
-                            updateConfig { it.copy(strategy = DpiStrategy.fromId(stratId)) }
-                        },
-                        onOpenWirelessSettings = { DeviceHelpers.openWirelessSettings(this@MainActivity) },
-                        onOpenDnsTab = { activeTab = 1 },
-                        onOpenBackgroundGuide = { activeTab = 3 },
-                        onAcceptConsent = {
-                            updateConfig(reloadIfRunning = false) { it.copy(consentAccepted = true) }
-                        },
-                    )
-                    1 -> DnsCenterScreen(
-                        config = config,
-                        providers = GhostCatalog.DEFAULT_DNS_PROVIDERS,
-                        benchMap = benchMap,
-                        racing = racing,
-                        onToggleDns = { enabled ->
-                            updateConfig { it.copy(dnsEnabled = enabled) }
-                        },
-                        onSelectProvider = { id ->
-                            updateConfig { it.copy(dnsEnabled = true, dnsProfile = id, dnsUrl = "") }
-                        },
-                        onSaveCustomDoh = { url, bootstrap ->
-                            updateConfig {
-                                it.copy(
-                                    dnsEnabled = true,
-                                    dnsUrl = url,
-                                    dnsBootstrap = bootstrap,
-                                )
-                            }
-                        },
-                        onStartRace = ::runDnsRace,
-                    )
-                    2 -> AppsSitesScreen(
-                        config = config,
-                        installedApps = installedApps,
-                        onToggleExcludedPackage = { pkg, excluded ->
-                            updateConfig { cur ->
-                                val next = cur.excludedPackages.toMutableList()
-                                if (excluded && !next.contains(pkg)) next.add(pkg)
-                                if (!excluded) next.remove(pkg)
-                                cur.copy(excludedPackages = next)
-                            }
-                        },
-                        onExcludeTurkishBanks = {
-                            val matches = installedApps
-                                .filter { it.isTurkishBankOrGov }
-                                .map { it.packageName }
-                            updateConfig { cur ->
-                                val merged = (cur.excludedPackages + matches).distinct()
-                                cur.copy(excludedPackages = merged)
-                            }
-                            val msg = if (isTr) {
-                                if (matches.isEmpty()) "Yüklü banka/e-Devlet uygulaması bulunamadı."
-                                else "${matches.size} banka/kamu uygulaması hariç tutuldu."
-                            } else {
-                                if (matches.isEmpty()) "No installed banking/gov apps found."
-                                else "Excluded ${matches.size} banking/gov apps."
-                            }
-                            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
-                        },
-                        onSetListMode = { mode ->
-                            updateConfig { it.copy(listMode = mode) }
-                        },
-                        onAddDomain = { raw ->
-                            val clean = raw.trim().lowercase()
-                                .removePrefix("https://")
-                                .removePrefix("http://")
-                                .substringBefore("/")
-                                .trim('.')
-                            if (clean.isNotBlank()) {
-                                updateConfig { cur ->
-                                    if (cur.listMode == "include") {
-                                        cur.copy(includeDomains = (cur.includeDomains + clean).distinct())
-                                    } else {
-                                        cur.copy(excludeDomains = (cur.excludeDomains + clean).distinct())
-                                    }
-                                }
-                            }
-                        },
-                        onRemoveDomain = { domain ->
-                            updateConfig { cur ->
-                                if (cur.listMode == "include") {
-                                    cur.copy(includeDomains = cur.includeDomains - domain)
-                                } else {
-                                    cur.copy(excludeDomains = cur.excludeDomains - domain)
-                                }
-                            }
-                        },
-                        onAddTurkishBankDomains = {
-                            updateConfig { cur ->
-                                cur.copy(
-                                    excludeDomains = (cur.excludeDomains + GhostCatalog.TURKISH_BANK_DOMAINS).distinct(),
-                                )
-                            }
-                        },
-                    )
-                    3 -> SettingsScreen(
-                        config = config,
-                        ignoringBattery = ignoringBattery,
-                        logs = logs,
-                        checkingUpdate = checkingUpdate,
-                        updateResult = updateResult,
-                        onSelectStrategy = { strat -> updateConfig { it.copy(strategy = strat) } },
-                        onToggleQuic = { enabled -> updateConfig { it.copy(blockQuic = enabled) } },
-                        onToggleHttpHostcase = { enabled -> updateConfig { it.copy(httpHostcase = enabled) } },
-                        onToggleBoot = { enabled ->
-                            updateConfig(reloadIfRunning = false) { it.copy(autoStartOnBoot = enabled) }
-                        },
-                        onSetLang = { lang ->
-                            updateConfig(reloadIfRunning = false) { it.copy(lang = lang) }
-                        },
-                        onOpenBatterySettings = { DeviceHelpers.openBatterySettings(this@MainActivity) },
-                        onOpenVpnSettings = { DeviceHelpers.openVpnSettings(this@MainActivity) },
-                        onOpenOemSettings = { DeviceHelpers.openOemBackgroundSettings(this@MainActivity) },
-                        onCopyLogs = {
-                            val cm = getSystemService(ClipboardManager::class.java)
-                            val text = logs.joinToString("\n").ifBlank { "No logs." }
-                            cm?.setPrimaryClip(ClipData.newPlainText("GhostDPI Logs", text))
-                            Toast.makeText(
-                                this@MainActivity,
-                                if (isTr) "Günlük panoya kopyalandı." else "Logs copied.",
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        },
-                        onCheckUpdates = ::runUpdateCheck,
-                        onOpenReleaseUrl = { url ->
-                            if (url.startsWith("https://github.com/artapa-labs/GhostDPI/")) {
-                                runCatching {
-                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                }
-                            }
-                        },
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Language,
+                    contentDescription = if (isTr) "Dili değiştir" else "Switch language",
+                    tint = GhostColors.TextSubtitle,
+                    modifier = Modifier.size(15.dp),
+                )
+                Text(
+                    text = if (isTr) "TR" else "EN",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                    ),
+                    color = GhostColors.TextPrimary,
+                )
             }
         }
     }
@@ -552,7 +661,9 @@ private fun GhostBottomBar(
     activeTab: Int,
     isTr: Boolean,
     onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val clock = LocalMotionClock.current
     val tabs = listOf(
         NavTab("Koruma", "Home", Icons.Rounded.Shield),
         NavTab("DNS", "DNS", Icons.Rounded.Dns),
@@ -560,50 +671,116 @@ private fun GhostBottomBar(
         NavTab("Ayarlar", "Settings", Icons.Rounded.Tune),
     )
 
-    Column(
-        modifier = Modifier
+    Box(
+        modifier = modifier
             .fillMaxWidth()
-            .background(GhostColors.Surface1)
-            .navigationBarsPadding(),
+            .background(
+                Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color.Transparent,
+                        0.24f to Color(0xB8060606),
+                        0.52f to Color(0xF4060606),
+                        1.0f to Color(0xFF060606),
+                    ),
+                ),
+            )
+            .navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(GhostColors.HairlineSoft),
-        )
+        val dockShape = RoundedCornerShape(22.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+                .clip(dockShape)
+                .background(Color(0xEE0B0F0D), dockShape)
+                .background(GhostColors.GlassCardSheen, dockShape)
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(Color(0x2EFFFFFF), Color(0x14FFFFFF), Color(0x20FFFFFF)),
+                    ),
+                    shape = dockShape,
+                )
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             tabs.forEachIndexed { idx, tab ->
                 val selected = idx == activeTab
-                val shape = RoundedCornerShape(12.dp)
+                val itemShape = RoundedCornerShape(16.dp)
+                val interactionSource = remember { MutableInteractionSource() }
+                val pressed by interactionSource.collectIsPressedAsState()
+
+                val iconScale by animateFloatAsState(
+                    targetValue = when {
+                        pressed -> 0.92f
+                        selected -> 1.08f
+                        else -> 1f
+                    },
+                    animationSpec = tween(140, easing = FastOutSlowInEasing),
+                    label = "navIconScale",
+                )
+                val pillBg by animateColorAsState(
+                    targetValue = if (selected) Color(0xCC11241C) else Color.Transparent,
+                    animationSpec = tween(160, easing = FastOutSlowInEasing),
+                    label = "navPillBg",
+                )
+                val iconTint by animateColorAsState(
+                    targetValue = if (selected) GhostColors.Emerald1 else GhostColors.TextMuted,
+                    animationSpec = tween(160, easing = FastOutSlowInEasing),
+                    label = "navIconTint",
+                )
+                val labelColor by animateColorAsState(
+                    targetValue = if (selected) Color.White else GhostColors.TextMuted,
+                    animationSpec = tween(160, easing = FastOutSlowInEasing),
+                    label = "navLabelColor",
+                )
+
+                val activeBorder = if (selected) {
+                    Modifier.orbitingEmeraldBorder(
+                        clock = clock,
+                        cornerRadius = 16.dp,
+                        strokeWidth = 1.dp,
+                        bright = false,
+                        enabled = true,
+                    )
+                } else {
+                    Modifier
+                }
+
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(shape)
-                        .background(if (selected) GhostColors.WellActive else Color.Transparent, shape)
-                        .clickable { onSelect(idx) }
+                        .clip(itemShape)
+                        .background(pillBg, itemShape)
+                        .then(activeBorder)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClick = { onSelect(idx) },
+                        )
                         .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(
                         imageVector = tab.icon,
                         contentDescription = if (isTr) tab.labelTr else tab.labelEn,
-                        tint = if (selected) GhostColors.Emerald1 else GhostColors.TextMuted,
-                        modifier = Modifier.size(20.dp),
+                        tint = iconTint,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            },
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
                         text = if (isTr) tab.labelTr else tab.labelEn,
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                         ),
-                        color = if (selected) GhostColors.Positive else GhostColors.TextMuted,
+                        color = labelColor,
+                        maxLines = 1,
                     )
                 }
             }

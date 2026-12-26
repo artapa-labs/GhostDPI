@@ -5,6 +5,7 @@ import com.artapa.ghostdpi.model.DpiStrategy
 import com.artapa.ghostdpi.model.GhostCatalog
 import com.artapa.ghostdpi.model.GhostConfig
 import com.artapa.ghostdpi.model.RuntimeState
+import com.artapa.ghostdpi.ui.components.buildHalftoneDots
 import com.artapa.ghostdpi.util.DeviceHelpers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -85,5 +86,12 @@ class GhostConfigTest {
         assertEquals(41234, parsed.listenPort)
         assertEquals(42L, parsed.dpiBypasses)
         assertEquals(512000L, parsed.rxBytes)
+    }
+
+    @Test
+    fun halftoneWorldMapGeneratesCrispContinentDots() {
+        val dots = buildHalftoneDots(widthPx = 1080, heightPx = 2400, density = 2.625f)
+        assertTrue("Expected >500 halftone continent dots, got ${dots.size}", dots.size > 500)
+        assertTrue(dots.all { it.radius > 1.0f && it.baseAlpha in 0.0f..0.5f })
     }
 }

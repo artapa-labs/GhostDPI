@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.artapa.ghostdpi.BuildConfig
 import com.artapa.ghostdpi.model.DpiStrategy
 import com.artapa.ghostdpi.model.GhostConfig
+import com.artapa.ghostdpi.ui.components.EmeraldPrimaryButton
 import com.artapa.ghostdpi.ui.components.FilterPill
 import com.artapa.ghostdpi.ui.components.ObsidianCard
 import com.artapa.ghostdpi.ui.components.QuietActionButton
@@ -42,6 +43,7 @@ fun SettingsScreen(
     logs: List<String>,
     checkingUpdate: Boolean,
     updateResult: UpdateCheckResult?,
+    contentPadding: PaddingValues,
     onSelectStrategy: (DpiStrategy) -> Unit,
     onToggleQuic: (Boolean) -> Unit,
     onToggleHttpHostcase: (Boolean) -> Unit,
@@ -58,14 +60,26 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text(
-                text = if (isTr) "Ayarlar" else "Settings",
-                style = MaterialTheme.typography.headlineSmall,
-            )
+            Column {
+                Text(
+                    text = if (isTr) "Ayarlar ve Gelişmiş" else "Settings and Advanced",
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (isTr) {
+                        "Arka plan sürekliliği, DPI profili, dil ve güncellemeleri tek yerden yönet."
+                    } else {
+                        "Manage background survival, DPI strategy, language, and updates in one place."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GhostColors.TextSubtitle,
+                )
+            }
         }
 
         // Background survival checklist (Xiaomi/Samsung/Android Doze)
@@ -129,7 +143,7 @@ fun SettingsScreen(
             }
         }
 
-        // DPI Strategy section (flat cards, no nested cards)
+        // DPI Strategy section (flat liquid-glass cards, no nested cards)
         item {
             Text(
                 text = if (isTr) "DPI Aşma Yöntemi" else "DPI Bypass Strategy",
@@ -247,7 +261,7 @@ fun SettingsScreen(
                     )
                     if (updateResult.hasUpdate) {
                         Spacer(Modifier.height(8.dp))
-                        QuietActionButton(
+                        EmeraldPrimaryButton(
                             text = if (isTr) "GitHub Sürümlerini Aç" else "Open GitHub Releases",
                             onClick = { onOpenReleaseUrl(updateResult.releaseUrl) },
                             modifier = Modifier.fillMaxWidth(),
@@ -296,7 +310,7 @@ fun SettingsScreen(
                 text = "GhostDPI Android ${BuildConfig.VERSION_NAME} · © 2026 Artapa · MIT",
                 style = MaterialTheme.typography.bodySmall,
                 color = GhostColors.TextMuted,
-                modifier = Modifier.padding(bottom = 12.dp),
+                modifier = Modifier.padding(bottom = 4.dp),
             )
         }
     }

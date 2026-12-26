@@ -46,6 +46,7 @@ import com.artapa.ghostdpi.util.InstalledAppItem
 fun AppsSitesScreen(
     config: GhostConfig,
     installedApps: List<InstalledAppItem>,
+    contentPadding: PaddingValues,
     onToggleExcludedPackage: (String, Boolean) -> Unit,
     onExcludeTurkishBanks: () -> Unit,
     onSetListMode: (String) -> Unit,
@@ -70,7 +71,7 @@ fun AppsSitesScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -87,7 +88,7 @@ fun AppsSitesScreen(
                         "Exclude banking apps from the local tunnel or customize per-domain rules."
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = GhostColors.TextSecondary,
+                    color = GhostColors.TextSubtitle,
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -184,6 +185,7 @@ fun AppsSitesScreen(
                                 checkedTrackColor = GhostColors.Emerald2,
                                 uncheckedThumbColor = GhostColors.TextSecondary,
                                 uncheckedTrackColor = GhostColors.WellBg,
+                                uncheckedBorderColor = GhostColors.HairlineStrong,
                             ),
                         )
                     }

@@ -1,14 +1,17 @@
 package com.artapa.ghostdpi.ui.screens
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +26,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
@@ -41,9 +47,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artapa.ghostdpi.model.AutoTuneReport
@@ -54,10 +63,13 @@ import com.artapa.ghostdpi.model.RuntimeState
 import com.artapa.ghostdpi.model.SiteProbeReport
 import com.artapa.ghostdpi.ui.components.BannerAlert
 import com.artapa.ghostdpi.ui.components.EmeraldPrimaryButton
+import com.artapa.ghostdpi.ui.components.HeroShieldEmblem
+import com.artapa.ghostdpi.ui.components.LocalMotionClock
 import com.artapa.ghostdpi.ui.components.ObsidianCard
 import com.artapa.ghostdpi.ui.components.ObsidianTextField
 import com.artapa.ghostdpi.ui.components.QuietActionButton
 import com.artapa.ghostdpi.ui.components.StatusPill
+import com.artapa.ghostdpi.ui.components.orbitingEmeraldCircleBorder
 import com.artapa.ghostdpi.ui.theme.GhostColors
 import com.artapa.ghostdpi.util.DeviceHelpers
 import com.artapa.ghostdpi.util.PrivateDnsStatus
@@ -71,6 +83,7 @@ fun HomeScreen(
     autoTuneReport: AutoTuneReport?,
     probing: Boolean,
     probeReport: SiteProbeReport?,
+    contentPadding: PaddingValues,
     onToggleVpn: () -> Unit,
     onAutoTune: () -> Unit,
     onProbeSite: (String) -> Unit,
@@ -87,7 +100,7 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         // First-run transparent consent card (Decision 0001 D2)
@@ -106,7 +119,7 @@ fun HomeScreen(
                         "GhostDPI uses no remote VPN server. It creates a local on-device VPN tunnel to encrypt DNS queries and split DPI-filtered handshakes locally before sending traffic straight to each site."
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = GhostColors.TextSecondary,
+                    color = GhostColors.TextSubtitle,
                 )
                 Spacer(Modifier.height(14.dp))
                 EmeraldPrimaryButton(
@@ -140,37 +153,25 @@ fun HomeScreen(
             )
         }
 
-        // Protection Hero
-        ProtectionHeroCard(
+        // Open Centered Protection Hero (Layout A parity with Desktop over the dotted world map)
+        ProtectionHeroStage(
             config = config,
             runtime = runtime,
             isTr = isTr,
+            autoTuning = autoTuning,
             onToggleVpn = onToggleVpn,
-            onOpenDnsTab = onOpenDnsTab,
+            onAutoTune = onAutoTune,
+            onOpenBackgroundGuide = onOpenBackgroundGuide,
         )
 
-        // Quick Auto-Tune & Background Setup Actions
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            QuietActionButton(
-                text = if (autoTuning) {
-                    if (isTr) "Ölçülüyor..." else "Measuring..."
-                } else {
-                    if (isTr) "Otomatik Ayarla" else "Auto Tune"
-                },
-                icon = Icons.Rounded.AutoFixHigh,
-                loading = autoTuning,
-                onClick = onAutoTune,
-                modifier = Modifier.weight(1f),
-            )
-            QuietActionButton(
-                text = if (isTr) "Arka Plan Rehberi" else "Background Guide",
-                onClick = onOpenBackgroundGuide,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        // Two-column Translucent Liquid-Glass Telemetry Bento Row
+        TelemetryBentoRow(
+            config = config,
+            runtime = runtime,
+            isTr = isTr,
+            onOpenDnsTab = onOpenDnsTab,
+            onOpenBackgroundGuide = onOpenBackgroundGuide,
+        )
 
         if (autoTuneReport != null) {
             val strat = DpiStrategy.fromId(autoTuneReport.strategy)
@@ -191,18 +192,18 @@ fun HomeScreen(
             }
         }
 
-        // Quick Site Test
+        // Translucent Liquid-Glass Quick Site Test Card
         ObsidianCard {
             Text(
-                text = if (isTr) "Site Testi" else "Site Test",
+                text = if (isTr) "Bir site açılmıyor mu? Hemen kontrol et." else "Site not opening? Check it now.",
                 style = MaterialTheme.typography.titleMedium,
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 text = if (isTr) {
-                    "Bir site açılmıyor mu? Adresini yaz, engel türünü anında tespit edelim."
+                    "Adresi yaz; DNS engeli, DPI engeli veya IP engeli olup olmadığını saniyeler içinde tespit edelim."
                 } else {
-                    "Site not loading? Enter a domain to diagnose the exact block type."
+                    "Enter a domain to detect DNS blocks, DPI blocks, or IP blocks in seconds."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = GhostColors.TextSecondary,
@@ -224,7 +225,7 @@ fun HomeScreen(
                     text = if (probing) {
                         if (isTr) "Test..." else "Testing..."
                     } else {
-                        if (isTr) "Kontrol Et" else "Check"
+                        if (isTr) "Test Et" else "Test"
                     },
                     icon = if (probing) null else Icons.Rounded.Search,
                     loading = probing,
@@ -254,7 +255,7 @@ fun HomeScreen(
                 Text(
                     text = detail,
                     style = MaterialTheme.typography.bodySmall,
-                    color = GhostColors.TextSecondary,
+                    color = GhostColors.TextSubtitle,
                 )
                 if (probeReport.verdict == "dpi_block" && probeReport.suggestedStrategy.isNotBlank()) {
                     Spacer(Modifier.height(10.dp))
@@ -273,37 +274,217 @@ fun HomeScreen(
                     text = if (isTr) "Nasıl Çalışır?" else "How It Works",
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = if (isTr) {
                         "Bir kez açtıktan sonra uygulamayı son uygulamalardan kaydırıp kapatsan bile koruma arka planda sıfır arayüz belleğiyle çalışmaya devam eder. Üst bildirim panelindeki Hızlı Ayarlar kutucuğundan da tek dokunuşla açıp kapatabilirsin."
                     } else {
                         "Once turned on, you can swipe GhostDPI away completely. UI memory drops to 0 MB while local DPI bypass and encrypted DNS stay active in the background. You can also toggle it anytime from Android Quick Settings."
                     },
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = GhostColors.TextSecondary,
                 )
             }
         }
-
-        Spacer(Modifier.height(8.dp))
     }
 }
 
 @Composable
-private fun ProtectionHeroCard(
+private fun ProtectionHeroStage(
     config: GhostConfig,
     runtime: RuntimeState,
     isTr: Boolean,
+    autoTuning: Boolean,
     onToggleVpn: () -> Unit,
-    onOpenDnsTab: () -> Unit,
+    onAutoTune: () -> Unit,
+    onOpenBackgroundGuide: () -> Unit,
 ) {
     val active = runtime.running
-    val ringColor by animateColorAsState(
-        targetValue = if (active) GhostColors.Emerald2 else GhostColors.HairlineStrong,
-        animationSpec = tween(180, easing = FastOutSlowInEasing),
-        label = "ringColor",
+    val clock = LocalMotionClock.current
+    val shieldInteraction = remember { MutableInteractionSource() }
+    val shieldPressed by shieldInteraction.collectIsPressedAsState()
+    val orbScale by animateFloatAsState(
+        targetValue = if (shieldPressed) 0.94f else 1f,
+        animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing),
+        label = "heroOrbScale",
     )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, bottom = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // Centered Unclipped Orbiting Shield Medallion (Layout A parity)
+        Box(
+            modifier = Modifier
+                .size(156.dp)
+                .graphicsLayer {
+                    scaleX = orbScale
+                    scaleY = orbScale
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            // Outer whisper halo ring (unclipped, calm resonance)
+            Box(
+                modifier = Modifier
+                    .size(146.dp)
+                    .border(
+                        width = 1.dp,
+                        color = if (active) Color(0x3034D399) else Color(0x1CFFFFFF),
+                        shape = CircleShape,
+                    ),
+            )
+
+            // Main interactive liquid-glass shield orb with draw-phase orbiting emerald comet rim
+            Box(
+                modifier = Modifier
+                    .size(124.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = if (active) {
+                                listOf(Color(0xFF13261E), Color(0xFF0A1410), Color(0xFF060908))
+                            } else {
+                                listOf(Color(0xFF171A19), Color(0xFF0D100F), Color(0xFF070908))
+                            },
+                        ),
+                        CircleShape,
+                    )
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color(0x1EFFFFFF), Color.Transparent),
+                        ),
+                        CircleShape,
+                    )
+                    .orbitingEmeraldCircleBorder(
+                        clock = clock,
+                        strokeWidth = 2.dp,
+                        enabled = active,
+                    )
+                    .clickable(
+                        interactionSource = shieldInteraction,
+                        indication = null,
+                        onClick = onToggleVpn,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                HeroShieldEmblem(
+                    active = active,
+                    size = 62.dp,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        Text(
+            text = if (active) {
+                if (isTr) "Bağlantın korunuyor." else "Your connection is protected."
+            } else {
+                if (isTr) "Koruma kapalı." else "Protection is off."
+            },
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        StatusPill(
+            text = if (active) {
+                if (isTr) "Etkin · ${DeviceHelpers.formatUptime(runtime.uptimeSecs)}"
+                else "Active · ${DeviceHelpers.formatUptime(runtime.uptimeSecs)}"
+            } else {
+                if (isTr) "Hazır" else "Ready"
+            },
+            tone = if (active) "positive" else "neutral",
+        )
+
+        Spacer(Modifier.height(10.dp))
+
+        Text(
+            text = if (active) {
+                if (isTr) "GhostDPI arka planda çalışır; engelli siteleri VPN olmadan ve hızını düşürmeden açar."
+                else "GhostDPI runs quietly in the background, opening blocked sites with no VPN and no slowdown."
+            } else {
+                if (isTr) "Cihaz içi yerel koruma. VPN sunucusu olmadan ve hız kaybı yaşamadan engelleri aş."
+                else "On-device local protection. Bypass blocks with no remote VPN server and zero slowdown."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = GhostColors.TextSubtitle,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 8.dp),
+        )
+
+        Spacer(Modifier.height(18.dp))
+
+        // Primary hero action bar
+        if (active) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                EmeraldPrimaryButton(
+                    text = if (autoTuning) {
+                        if (isTr) "Ölçülüyor..." else "Measuring..."
+                    } else {
+                        if (isTr) "Otomatik Ayarla" else "Auto Tune"
+                    },
+                    icon = Icons.Rounded.AutoFixHigh,
+                    loading = autoTuning,
+                    onClick = onAutoTune,
+                    modifier = Modifier.weight(1f),
+                )
+                QuietActionButton(
+                    text = if (isTr) "Korumayı Durdur" else "Stop Protection",
+                    danger = true,
+                    icon = Icons.Rounded.PowerSettingsNew,
+                    onClick = onToggleVpn,
+                    modifier = Modifier.weight(1f).height(48.dp),
+                )
+            }
+        } else {
+            EmeraldPrimaryButton(
+                text = if (isTr) "Korumayı Başlat" else "Start Protection",
+                icon = Icons.Rounded.Shield,
+                onClick = onToggleVpn,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                QuietActionButton(
+                    text = if (autoTuning) {
+                        if (isTr) "Ölçülüyor..." else "Measuring..."
+                    } else {
+                        if (isTr) "Otomatik Ayarla" else "Auto Tune"
+                    },
+                    icon = Icons.Rounded.AutoFixHigh,
+                    loading = autoTuning,
+                    onClick = onAutoTune,
+                    modifier = Modifier.weight(1f),
+                )
+                QuietActionButton(
+                    text = if (isTr) "Arka Plan Rehberi" else "Background Guide",
+                    onClick = onOpenBackgroundGuide,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TelemetryBentoRow(
+    config: GhostConfig,
+    runtime: RuntimeState,
+    isTr: Boolean,
+    onOpenDnsTab: () -> Unit,
+    onOpenBackgroundGuide: () -> Unit,
+) {
+    val active = runtime.running
     val dnsName = if (!config.dnsEnabled) {
         if (isTr) "DNS Kapalı" else "DNS Off"
     } else if (config.dnsUrl.isNotBlank()) {
@@ -312,148 +493,115 @@ private fun ProtectionHeroCard(
         GhostCatalog.findProvider(config.dnsProfile).name
     }
 
-    ObsidianCard(highlighted = active) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
+    val compactStrategyTitle = config.strategy.title(isTr)
+        .replace(" (Önerilen)", "")
+        .replace(" (Recommended)", "")
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        TelemetryTile(
+            icon = Icons.Rounded.Bolt,
+            label = if (isTr) "Aktif Yöntem" else "Active Strategy",
+            value = compactStrategyTitle,
+            subValue = dnsName,
+            active = active,
+            onClick = onOpenDnsTab,
+            modifier = Modifier.weight(1f),
+        )
+        TelemetryTile(
+            icon = if (active) Icons.Rounded.Memory else Icons.Rounded.Dns,
+            label = if (isTr) "Yerel Motor" else "Local Engine",
+            value = if (active) {
+                "DPI ${runtime.dpiBypasses} · DNS ${runtime.dohQueries}"
+            } else {
+                if (isTr) "Beklemede" else "Idle"
+            },
+            subValue = if (active) {
+                "↓ ${DeviceHelpers.formatBytes(runtime.rxBytes)} · ↑ ${DeviceHelpers.formatBytes(runtime.txBytes)}"
+            } else {
+                if (isTr) "Arka Plan Rehberi" else "Background Guide"
+            },
+            active = active,
+            monoValue = active,
+            onClick = onOpenBackgroundGuide,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun TelemetryTile(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    subValue: String,
+    active: Boolean,
+    monoValue: Boolean = false,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ObsidianCard(
+        modifier = modifier,
+        onClick = onClick,
+        contentPadding = PaddingValues(14.dp),
+    ) {
+        val iconShape = RoundedCornerShape(10.dp)
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(iconShape)
+                .background(
+                    if (active) Brush.verticalGradient(listOf(Color(0x2810B981), Color(0x1010B981)))
+                    else Brush.verticalGradient(listOf(Color(0x18FFFFFF), Color(0x08FFFFFF))),
+                    iconShape,
+                )
+                .border(
+                    width = 1.dp,
+                    color = if (active) Color(0x4734D399) else GhostColors.HairlineSoft,
+                    shape = iconShape,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            StatusPill(
-                text = if (active) {
-                    if (isTr) "Etkin · ${DeviceHelpers.formatUptime(runtime.uptimeSecs)}" else "Active · ${DeviceHelpers.formatUptime(runtime.uptimeSecs)}"
-                } else {
-                    if (isTr) "Hazır" else "Ready"
-                },
-                tone = if (active) "positive" else "neutral",
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (active) GhostColors.Emerald1 else GhostColors.TextSecondary,
+                modifier = Modifier.size(16.dp),
             )
-            Spacer(Modifier.height(18.dp))
-
-            // Interactive circular shield button
-            val haloBrush = if (active) {
-                Brush.radialGradient(
-                    colors = listOf(GhostColors.EmeraldGlow, Color.Transparent),
-                )
-            } else {
-                SolidColor(Color.Transparent)
-            }
-            Box(
-                modifier = Modifier
-                    .size(144.dp)
-                    .background(haloBrush, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(116.dp)
-                        .clip(CircleShape)
-                        .background(if (active) GhostColors.WellActive else GhostColors.Surface1, CircleShape)
-                        .border(
-                            width = 2.dp,
-                            brush = if (active) GhostColors.AccentBrush else SolidColor(ringColor),
-                            shape = CircleShape,
-                        )
-                        .clickable(onClick = onToggleVpn),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (active) Icons.Rounded.Shield else Icons.Rounded.PowerSettingsNew,
-                        contentDescription = if (active) "Stop GhostDPI" else "Start GhostDPI",
-                        tint = if (active) GhostColors.Emerald1 else GhostColors.TextPrimary,
-                        modifier = Modifier.size(46.dp),
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = if (active) {
-                    if (isTr) "Bağlantın korunuyor." else "Your connection is protected."
-                } else {
-                    if (isTr) "Koruma kapalı." else "Protection is off."
-                },
-                style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = if (active) {
-                    if (isTr) "Uygulamayı kapatsan da arka planda sessizce çalışır."
-                    else "Keeps running quietly in the background even if closed."
-                } else {
-                    if (isTr) "Yerel koruma. Hız kaybı olmadan engelleri aş."
-                    else "Local protection. Bypass blocks with zero speed loss."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = GhostColors.TextSecondary,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(Modifier.height(16.dp))
-            if (active) {
-                QuietActionButton(
-                    text = if (isTr) "Korumayı Durdur" else "Stop Protection",
-                    danger = true,
-                    onClick = onToggleVpn,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else if (!config.consentAccepted) {
-                QuietActionButton(
-                    text = if (isTr) "Korumayı Başlat" else "Start Protection",
-                    icon = Icons.Rounded.Shield,
-                    onClick = onToggleVpn,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else {
-                EmeraldPrimaryButton(
-                    text = if (isTr) "Korumayı Başlat" else "Start Protection",
-                    icon = Icons.Rounded.Shield,
-                    onClick = onToggleVpn,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            Spacer(Modifier.height(14.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(GhostColors.Surface1)
-                    .border(1.dp, GhostColors.HairlineSoft, RoundedCornerShape(12.dp))
-                    .clickable(onClick = onOpenDnsTab)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = config.strategy.title(isTr),
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                        color = GhostColors.TextPrimary,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = dnsName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = GhostColors.TextSecondary,
-                    )
-                }
-                if (active) {
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "DPI ${runtime.dpiBypasses} · DNS ${runtime.dohQueries}",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.5.sp,
-                            color = GhostColors.Positive,
-                        )
-                        Text(
-                            text = "↓ ${DeviceHelpers.formatBytes(runtime.rxBytes)}  ↑ ${DeviceHelpers.formatBytes(runtime.txBytes)}",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            color = GhostColors.TextMuted,
-                        )
-                    }
-                }
-            }
         }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp),
+            color = GhostColors.TextMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontFamily = if (monoValue) FontFamily.Monospace else MaterialTheme.typography.titleSmall.fontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = if (monoValue) 12.5.sp else 13.5.sp,
+            ),
+            color = if (monoValue && active) GhostColors.Positive else GhostColors.TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = subValue,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontFamily = if (monoValue) FontFamily.Monospace else MaterialTheme.typography.bodySmall.fontFamily,
+                fontSize = 11.5.sp,
+            ),
+            color = GhostColors.TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
