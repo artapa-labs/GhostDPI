@@ -7,7 +7,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Version = "2.0.1",
+    [string]$Version = "2.1.0",
     [string]$Keystore = "$env:USERPROFILE\Documents\Projects\GhostDPI-keys\ghostdpi-release.jks",
     [string]$KeyAlias = "ghostdpi"
 )

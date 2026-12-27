@@ -17,6 +17,7 @@ import com.artapa.ghostdpi.model.GhostCatalog
 import com.artapa.ghostdpi.model.GhostConfig
 import com.artapa.ghostdpi.model.RuntimeState
 import com.artapa.ghostdpi.model.SettingsStore
+import com.artapa.ghostdpi.model.SpeedTestReport
 import com.artapa.ghostdpi.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,8 +40,11 @@ class GhostDpiVpnService : VpnService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var tunInterface: ParcelFileDescriptor? = null
     private var statsJob: Job? = null
+    private var speedTestJob: Job? = null
     @Volatile
     private var activePort: Int = 0
+    @Volatile
+    private var activeSessionToken: String = ""
 
     override fun onCreate() {
         super.onCreate()
@@ -58,6 +62,14 @@ class GhostDpiVpnService : VpnService() {
                 if (activePort > 0 || tunInterface != null) {
                     startVpn(cfg)
                 }
+                return START_STICKY
+            }
+            ACTION_SPEEDTEST_START -> {
+                startSpeedTestInVpn()
+                return START_STICKY
+            }
+            ACTION_SPEEDTEST_CANCEL -> {
+                cancelSpeedTestInVpn()
                 return START_STICKY
             }
             else -> {
@@ -104,6 +116,7 @@ class GhostDpiVpnService : VpnService() {
             return
         }
         activePort = port
+        activeSessionToken = sessionToken
 
         val builder = Builder()
             .setSession("GhostDPI")
@@ -149,9 +162,13 @@ class GhostDpiVpnService : VpnService() {
             appendLine("  port: $port")
             appendLine("  address: 127.0.0.1")
             appendLine("  udp: 'udp'")
+            appendLine("  pipeline: true")
             appendLine("  username: 'ghostdpi'")
             appendLine("  password: '$sessionToken'")
             appendLine("misc:")
+            appendLine("  tcp-buffer-size: 262144")
+            appendLine("  udp-recv-buffer-size: 524288")
+            appendLine("  udp-copy-buffer-nums: 32")
             appendLine("  log-level: warn")
         }
         yamlFile.writeText(yaml, Charsets.UTF_8)
@@ -211,9 +228,55 @@ class GhostDpiVpnService : VpnService() {
         sendBroadcast(bc)
     }
 
+    private fun startSpeedTestInVpn() {
+        val port = activePort
+        val token = activeSessionToken
+        if (port <= 0 || tunInterface == null || !NativeBridge.ensureLoaded()) {
+            return
+        }
+        val protector = object : SocketProtector {
+            override fun protect(fd: Int): Boolean = this@GhostDpiVpnService.protect(fd)
+        }
+        NativeBridge.startSpeedTest(port, token, protector)
+        speedTestJob?.cancel()
+        speedTestJob = scope.launch {
+            while (isActive) {
+                val raw = runCatching { NativeBridge.getSpeedTestJson() }.getOrDefault("{}")
+                SettingsStore.saveSpeedTestJson(this@GhostDpiVpnService, raw)
+                sendBroadcast(Intent(ACTION_SPEEDTEST_CHANGED).setPackage(packageName))
+                val parsed = SpeedTestReport.fromJson(raw)
+                if (!parsed.isRunning) {
+                    break
+                }
+                delay(140)
+            }
+        }
+    }
+
+    private fun cancelSpeedTestInVpn() {
+        speedTestJob?.cancel()
+        speedTestJob = null
+        if (NativeBridge.ensureLoaded()) {
+            runCatching { NativeBridge.cancelSpeedTest() }
+            scope.launch {
+                delay(120)
+                val raw = runCatching { NativeBridge.getSpeedTestJson() }.getOrDefault("{}")
+                SettingsStore.saveSpeedTestJson(this@GhostDpiVpnService, raw)
+                sendBroadcast(Intent(ACTION_SPEEDTEST_CHANGED).setPackage(packageName))
+            }
+        }
+    }
+
     private fun stopInternalOnly() {
         statsJob?.cancel()
         statsJob = null
+        speedTestJob?.cancel()
+        speedTestJob = null
+        runCatching {
+            if (NativeBridge.ensureLoaded()) {
+                NativeBridge.cancelSpeedTest()
+            }
+        }
         runCatching {
             if (TunnelBridge.ensureLoaded() && TunnelBridge.TProxyIsRunning()) {
                 TunnelBridge.TProxyStopService()
@@ -221,6 +284,7 @@ class GhostDpiVpnService : VpnService() {
         }
         runCatching { tunInterface?.close() }
         tunInterface = null
+        activeSessionToken = ""
         if (activePort > 0) {
             runCatching { NativeBridge.stopEngine() }
             activePort = 0
@@ -328,6 +392,9 @@ class GhostDpiVpnService : VpnService() {
         const val ACTION_STOP = "com.artapa.ghostdpi.action.STOP"
         const val ACTION_RELOAD = "com.artapa.ghostdpi.action.RELOAD"
         const val ACTION_STATUS_CHANGED = "com.artapa.ghostdpi.action.STATUS_CHANGED"
+        const val ACTION_SPEEDTEST_START = "com.artapa.ghostdpi.action.SPEEDTEST_START"
+        const val ACTION_SPEEDTEST_CANCEL = "com.artapa.ghostdpi.action.SPEEDTEST_CANCEL"
+        const val ACTION_SPEEDTEST_CHANGED = "com.artapa.ghostdpi.action.SPEEDTEST_CHANGED"
         private const val CHANNEL_ID = "ghostdpi_vpn_channel"
         private const val NOTIF_ID = 1042
     }

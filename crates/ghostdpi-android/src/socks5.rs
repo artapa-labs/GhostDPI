@@ -1,8 +1,8 @@
 use crate::config::{AndroidConfig, DpiStrategy};
 use crate::dns_catalog::is_local_domain;
 use crate::doh::{
-    DohClient, ProtectFn, build_dns_query, connect_protected_tcp, parse_dns_question,
-    parse_ipv4_answers,
+    DohClient, ProtectFn, build_dns_query, configure_tcp_socket_buffers, connect_protected_tcp,
+    parse_dns_question, parse_ipv4_answers,
 };
 use crate::tls::{
     extract_sni_string, is_quic_initial, mutate_http_hostcase, should_apply_dpi, split_tcp_at_sni,
@@ -15,8 +15,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream, UdpSocket};
+use tokio::net::{TcpSocket, TcpStream, UdpSocket};
 use tokio::sync::Notify;
+
+const RELAY_BUF_SIZE: usize = 65_536;
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct EngineStats {
@@ -155,7 +157,12 @@ pub async fn start_socks5_server(
     protect: Option<ProtectFn>,
 ) -> std::io::Result<Socks5ServerHandle> {
     cfg.sanitize();
-    let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
+    // Configure 256 KB TCP socket buffers on the listener so every accepted loopback socket inherits them.
+    let listen_sock = TcpSocket::new_v4()?;
+    let _ = listen_sock.set_reuseaddr(true);
+    configure_tcp_socket_buffers(&listen_sock);
+    listen_sock.bind(SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0))?;
+    let listener = listen_sock.listen(256)?;
     let port = listener.local_addr()?.port();
     let doh = DohClient::new(&cfg, protect.clone());
 
@@ -444,7 +451,7 @@ async fn handle_tcp_connect(
     send_socks5_reply(&mut client, 0x00, local_bind).await?;
 
     // Peek first application chunk briefly so server-speaks-first protocols never stall.
-    let mut first = vec![0u8; 8192];
+    let mut first = vec![0u8; 16384];
     let n = match tokio::time::timeout(Duration::from_millis(60), client.read(&mut first)).await {
         Ok(Ok(0)) => return Ok(()),
         Ok(Ok(n)) => n,
@@ -472,7 +479,13 @@ async fn handle_tcp_connect(
         send_first_payload(&mut upstream, &first, target_host.as_deref(), &state).await?;
     }
 
-    let _ = tokio::io::copy_bidirectional(&mut client, &mut upstream).await;
+    let _ = tokio::io::copy_bidirectional_with_sizes(
+        &mut client,
+        &mut upstream,
+        RELAY_BUF_SIZE,
+        RELAY_BUF_SIZE,
+    )
+    .await;
     Ok(())
 }
 
@@ -994,6 +1007,59 @@ mod tests {
         c3.read_exact(&mut a3).await.unwrap();
         assert_eq!(a3, [1, 0]);
 
+        handle.stop();
+    }
+
+    #[tokio::test]
+    async fn socks5_supports_pipelined_auth_connect_and_bulk_transfer() {
+        let target_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let target_addr = target_listener.local_addr().unwrap();
+        let payload_len = 256 * 1024;
+        let expected: Vec<u8> = (0..payload_len).map(|i| (i % 251) as u8).collect();
+        let expected_server = expected.clone();
+
+        let target_task = tokio::spawn(async move {
+            let (mut sock, _) = target_listener.accept().await.unwrap();
+            let mut got = vec![0u8; expected_server.len()];
+            sock.read_exact(&mut got).await.unwrap();
+            assert_eq!(got, expected_server);
+            sock.write_all(&got).await.unwrap();
+        });
+
+        let mut cfg = AndroidConfig::default();
+        cfg.strategy = DpiStrategy::Direct;
+        cfg.auth_token = "pipe-token-999".into();
+        let handle = start_socks5_server(cfg, None).await.unwrap();
+
+        let mut client = TcpStream::connect(("127.0.0.1", handle.port)).await.unwrap();
+        let ip = match target_addr.ip() {
+            IpAddr::V4(v4) => v4.octets(),
+            _ => unreachable!(),
+        };
+        // Send greeting + RFC 1929 auth + CONNECT in one pipelined write (hev-socks5-tunnel pipeline: true).
+        let tok = b"pipe-token-999";
+        let mut pipelined = Vec::new();
+        pipelined.extend_from_slice(&[5, 1, 2]);
+        pipelined.extend_from_slice(&[1, 8]);
+        pipelined.extend_from_slice(b"ghostdpi");
+        pipelined.push(tok.len() as u8);
+        pipelined.extend_from_slice(tok);
+        pipelined.extend_from_slice(&[5, 1, 0, 1]);
+        pipelined.extend_from_slice(&ip);
+        pipelined.extend_from_slice(&target_addr.port().to_be_bytes());
+        client.write_all(&pipelined).await.unwrap();
+
+        let mut resp_head = [0u8; 14]; // 2 (method) + 2 (auth) + 10 (connect reply)
+        client.read_exact(&mut resp_head).await.unwrap();
+        assert_eq!(&resp_head[0..4], &[5, 2, 1, 0]);
+        assert_eq!(resp_head[5], 0);
+
+        client.write_all(&expected).await.unwrap();
+        let mut echoed = vec![0u8; payload_len];
+        client.read_exact(&mut echoed).await.unwrap();
+        assert_eq!(echoed, expected);
+
+        target_task.await.unwrap();
         handle.stop();
     }
 }

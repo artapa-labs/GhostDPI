@@ -5,10 +5,11 @@ pub mod i18n;
 pub mod presets;
 pub mod probe;
 pub mod service;
+pub mod speedtest;
 pub mod updater;
 
 pub const APP_NAME: &str = "GhostDPI";
-pub const APP_VERSION: &str = "2.0.1";
+pub const APP_VERSION: &str = "2.1.0";
 pub const OWNER: &str = "Artapa";
 pub const SERVICE_NAME: &str = "GhostDPI";
 pub const ENGINE_EXE: &str = "ghostdpi-engine.exe";

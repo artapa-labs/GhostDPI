@@ -26,12 +26,14 @@ use ghostdpi_core::service::{
     is_elevated, is_service_installed, read_service_log, relaunch_elevated, remove_installation,
     run_install_or_repair, toggle_service,
 };
+use ghostdpi_core::speedtest::{SpeedTestPhase, SpeedTestUpdate, run_speed_test};
 use ghostdpi_core::updater::{
     UpdateInfo, check_for_update, download_and_install_update, uninstall_via_inno_if_present,
 };
 use slint::{ComponentHandle, Model, SharedString, VecModel};
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -49,6 +51,7 @@ struct SharedAppState {
     last_update: Option<UpdateInfo>,
     manual_handle: Option<ManualEngineHandle>,
     manual_log_buf: String,
+    speed_cancel: Option<Arc<AtomicBool>>,
 }
 
 fn current_dns_label(state: &State, lang: Lang) -> String {
@@ -503,6 +506,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         last_update: None,
         manual_handle: None,
         manual_log_buf: String::new(),
+        speed_cancel: None,
     }));
 
     let ui = AppWindow::new()?;
@@ -546,7 +550,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ((837.0 * scale).round() as u32, (700.0 * scale).round() as u32)
         };
         let protection_on = app.get_service_running() || app.get_manual_running();
-        let is_overview = app.get_active_tab() == 0;
+        let is_overview = app.get_active_tab() == 0 || app.get_active_tab() == 5;
         let is_admin = app.get_is_admin();
         let key = (pw, ph, (scale * 100.0).round() as u32, protection_on, is_overview, is_admin);
         let mut guard = cache.lock().unwrap();
@@ -1761,6 +1765,137 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
+    // Speed Test callbacks
+    {
+        let weak = ui.as_weak();
+        let sh = shared.clone();
+        ui.on_start_speed_test(move || {
+            let Some(app) = weak.upgrade() else { return };
+            if app.get_speed_running() {
+                return;
+            }
+            let via_ghostdpi = app.get_service_running() || app.get_manual_running();
+            let cancel = Arc::new(AtomicBool::new(false));
+            {
+                let mut guard = sh.lock().unwrap();
+                if let Some(prev) = guard.speed_cancel.replace(cancel.clone()) {
+                    prev.store(true, Ordering::SeqCst);
+                }
+            }
+
+            app.set_speed_running(true);
+            app.set_speed_phase("discovering".into());
+            app.set_speed_progress(0.03);
+            app.set_speed_live_value("...".into());
+            app.set_speed_live_unit("Mbps".into());
+            app.set_speed_ping_text("—".into());
+            app.set_speed_jitter_text("—".into());
+            app.set_speed_download_text("—".into());
+            app.set_speed_upload_text("—".into());
+            app.set_speed_server_label("".into());
+            app.set_speed_isp_label("".into());
+            app.set_speed_via_ghostdpi(via_ghostdpi);
+            app.set_speed_error("".into());
+
+            let weak_bg = weak.clone();
+            std::thread::spawn(move || {
+                let apply_update = |app: &AppWindow, upd: &SpeedTestUpdate| {
+                    let phase_str = match upd.phase {
+                        SpeedTestPhase::Idle => "idle",
+                        SpeedTestPhase::Discovering => "discovering",
+                        SpeedTestPhase::Ping => "ping",
+                        SpeedTestPhase::Download => "download",
+                        SpeedTestPhase::Upload => "upload",
+                        SpeedTestPhase::Done => "done",
+                        SpeedTestPhase::Cancelled => "cancelled",
+                        SpeedTestPhase::Error => "error",
+                    };
+                    let running = matches!(
+                        upd.phase,
+                        SpeedTestPhase::Discovering
+                            | SpeedTestPhase::Ping
+                            | SpeedTestPhase::Download
+                            | SpeedTestPhase::Upload
+                    );
+                    app.set_speed_running(running);
+                    app.set_speed_phase(phase_str.into());
+                    app.set_speed_progress(upd.progress);
+                    app.set_speed_via_ghostdpi(upd.via_ghostdpi);
+                    if !upd.server_label.is_empty() {
+                        app.set_speed_server_label(upd.server_label.clone().into());
+                    }
+                    if !upd.isp_label.is_empty() {
+                        app.set_speed_isp_label(upd.isp_label.clone().into());
+                    }
+                    if upd.ping_ms > 0.0 {
+                        app.set_speed_ping_text(format!("{:.1}", upd.ping_ms).into());
+                    }
+                    if upd.jitter_ms > 0.0 {
+                        app.set_speed_jitter_text(format!("{:.1}", upd.jitter_ms).into());
+                    } else if upd.ping_ms > 0.0 && !matches!(upd.phase, SpeedTestPhase::Ping) {
+                        app.set_speed_jitter_text("0.0".into());
+                    }
+                    if upd.download_mbps > 0.0 {
+                        app.set_speed_download_text(format!("{:.1}", upd.download_mbps).into());
+                    }
+                    if upd.upload_mbps > 0.0 {
+                        app.set_speed_upload_text(format!("{:.1}", upd.upload_mbps).into());
+                    }
+                    match upd.phase {
+                        SpeedTestPhase::Ping => {
+                            if upd.ping_ms > 0.0 {
+                                app.set_speed_live_value(format!("{:.1}", upd.ping_ms).into());
+                            } else {
+                                app.set_speed_live_value("...".into());
+                            }
+                            app.set_speed_live_unit("ms".into());
+                        }
+                        SpeedTestPhase::Download | SpeedTestPhase::Upload => {
+                            if upd.live_mbps > 0.0 {
+                                app.set_speed_live_value(format!("{:.1}", upd.live_mbps).into());
+                            } else {
+                                app.set_speed_live_value("0.0".into());
+                            }
+                            app.set_speed_live_unit("Mbps".into());
+                        }
+                        SpeedTestPhase::Done => {
+                            app.set_speed_live_value(format!("{:.1}", upd.download_mbps).into());
+                            app.set_speed_live_unit("Mbps".into());
+                        }
+                        SpeedTestPhase::Cancelled | SpeedTestPhase::Error => {
+                            if upd.download_mbps > 0.0 {
+                                app.set_speed_live_value(format!("{:.1}", upd.download_mbps).into());
+                            } else {
+                                app.set_speed_live_value("—".into());
+                            }
+                            app.set_speed_live_unit("Mbps".into());
+                        }
+                        _ => {}
+                    }
+                    app.set_speed_error(upd.error.clone().into());
+                };
+
+                let _ = run_speed_test(via_ghostdpi, cancel, move |upd| {
+                    let w = weak_bg.clone();
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(app) = w.upgrade() {
+                            apply_update(&app, &upd);
+                        }
+                    });
+                });
+            });
+        });
+    }
+
+    {
+        let sh = shared.clone();
+        ui.on_cancel_speed_test(move || {
+            if let Some(flag) = sh.lock().unwrap().speed_cancel.as_ref() {
+                flag.store(true, Ordering::SeqCst);
+            }
+        });
+    }
+
     // Uninstall
     {
         let weak = ui.as_weak();
@@ -1908,7 +2043,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     ui.run()?;
-    // Cleanly stop embedded manual engine if user closes window while temp mode runs.
+    // Cleanly stop active speed test & embedded manual engine on window exit.
+    if let Some(flag) = shared.lock().unwrap().speed_cancel.take() {
+        flag.store(true, Ordering::SeqCst);
+    }
     if let Some(mut handle) = shared.lock().unwrap().manual_handle.take() {
         handle.stop();
     }

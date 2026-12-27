@@ -3,18 +3,30 @@ use crate::dns_catalog::DNS_CATALOG;
 use crate::doh::{ProtectFn, benchmark_provider_id};
 use crate::probe::{auto_tune, probe_site};
 use crate::socks5::{EngineStats, Socks5ServerHandle, start_socks5_server};
+use crate::speedtest::{LocalSocksProxy, SpeedTestPhase, SpeedTestUpdate, run_speed_test};
 use jni::JNIEnv;
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use jni::sys::{jint, jstring};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
 static ENGINE: OnceLock<Mutex<Option<Socks5ServerHandle>>> = OnceLock::new();
+static SPEEDTEST_STATE: OnceLock<Mutex<SpeedTestUpdate>> = OnceLock::new();
+static SPEEDTEST_CANCEL: OnceLock<Mutex<Option<Arc<AtomicBool>>>> = OnceLock::new();
+
+fn speedtest_state() -> &'static Mutex<SpeedTestUpdate> {
+    SPEEDTEST_STATE.get_or_init(|| Mutex::new(SpeedTestUpdate::default()))
+}
+
+fn speedtest_cancel_slot() -> &'static Mutex<Option<Arc<AtomicBool>>> {
+    SPEEDTEST_CANCEL.get_or_init(|| Mutex::new(None))
+}
 
 fn runtime() -> &'static tokio::runtime::Runtime {
     RUNTIME.get_or_init(|| {
         tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(2)
+            .worker_threads(4)
             .enable_all()
             .build()
             .expect("tokio runtime")
@@ -149,7 +161,7 @@ pub extern "system" fn Java_com_artapa_ghostdpi_vpn_NativeBridge_benchmarkDnsJso
     let protect = make_protect_fn(&env, protector);
 
     let results = runtime().block_on(async move {
-        let sem = Arc::new(tokio::sync::Semaphore::new(8));
+        let sem = Arc::new(tokio::sync::Semaphore::new(4));
         let mut tasks = Vec::with_capacity(ids.len());
         for id in ids {
             let permit_sem = sem.clone();
@@ -201,5 +213,84 @@ pub extern "system" fn Java_com_artapa_ghostdpi_vpn_NativeBridge_autoTuneJson(
     let protect = make_protect_fn(&env, protector);
     let res = runtime().block_on(auto_tune(&cfg, protect));
     let json = serde_json::to_string(&res).unwrap_or_else(|_| "{}".into());
+    to_jstring(&env, &json)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_artapa_ghostdpi_vpn_NativeBridge_startSpeedTest(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    proxy_port: jint,
+    auth_token: JString<'_>,
+    protector: JObject<'_>,
+) {
+    let token = read_jstring(&mut env, auth_token);
+    let protect = make_protect_fn(&env, protector);
+    let proxy = if proxy_port > 0 && proxy_port <= u16::MAX as i32 {
+        Some(LocalSocksProxy {
+            port: proxy_port as u16,
+            auth_token: token,
+        })
+    } else {
+        None
+    };
+
+    let cancel = Arc::new(AtomicBool::new(false));
+    if let Ok(mut guard) = speedtest_cancel_slot().lock() {
+        if let Some(prev) = guard.replace(cancel.clone()) {
+            prev.store(true, Ordering::SeqCst);
+        }
+    }
+
+    if let Ok(mut st) = speedtest_state().lock() {
+        *st = SpeedTestUpdate {
+            phase: SpeedTestPhase::Discovering,
+            progress: 0.02,
+            via_ghostdpi: proxy.is_some(),
+            ..Default::default()
+        };
+    }
+
+    runtime().spawn(async move {
+        let _ = run_speed_test(proxy, protect, cancel.clone(), |upd| {
+            // Only overwrite if this run is still the active speed test.
+            let is_current = speedtest_cancel_slot()
+                .lock()
+                .ok()
+                .and_then(|g| g.as_ref().map(|cur| Arc::ptr_eq(cur, &cancel)))
+                .unwrap_or(false);
+            if is_current {
+                if let Ok(mut st) = speedtest_state().lock() {
+                    *st = upd;
+                }
+            }
+        })
+        .await;
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_artapa_ghostdpi_vpn_NativeBridge_cancelSpeedTest(
+    _env: JNIEnv<'_>,
+    _class: JClass<'_>,
+) {
+    if let Ok(guard) = speedtest_cancel_slot().lock() {
+        if let Some(flag) = guard.as_ref() {
+            flag.store(true, Ordering::SeqCst);
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_artapa_ghostdpi_vpn_NativeBridge_getSpeedTestJson(
+    env: JNIEnv<'_>,
+    _class: JClass<'_>,
+) -> jstring {
+    let snap = speedtest_state()
+        .lock()
+        .ok()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+    let json = serde_json::to_string(&snap).unwrap_or_else(|_| "{}".into());
     to_jstring(&env, &json)
 }

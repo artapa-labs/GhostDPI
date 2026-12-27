@@ -5,6 +5,7 @@ import { Divider, GlassIconButton, PulsingDot } from "components.slint";
 import { OverviewView } from "views/overview.slint";
 import { WizardView } from "views/wizard.slint";
 import { DnsCenterView } from "views/dns_center.slint";
+import { SpeedTestView } from "views/speed_test.slint";
 import { SiteTestView } from "views/site_test.slint";
 import { DiagnosticsView } from "views/diagnostics.slint";
 
@@ -108,7 +109,7 @@ component NavRailItem inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
-    title: "GhostDPI 2.0.1";
+    title: "GhostDPI 2.1.0";
     default-font-family: "Onest";
     preferred-width: 1080px;
     preferred-height: 700px;
@@ -117,7 +118,7 @@ export component AppWindow inherits Window {
     background: Theme.bg;
 
     // Navigation & global state
-    in-out property <int> active-tab: 0; // 0=Overview, 1=Wizard, 2=DNS, 3=SiteTest, 4=Diagnostics
+    in-out property <int> active-tab: 0; // 0=Overview, 1=Wizard, 2=DNS, 3=SiteTest, 4=Diagnostics, 5=SpeedTest
     in-out property <image> world-map-image;
     out property <length> stage-width: stage-box.width;
     out property <length> stage-height: stage-box.height;
@@ -198,7 +199,24 @@ export component AppWindow inherits Window {
     in-out property <string> update-status: "";
     in-out property <bool> update-available: false;
 
+    // Speed Test state
+    in-out property <bool> speed-running: false;
+    in-out property <string> speed-phase: "idle";
+    in-out property <float> speed-progress: 0.0;
+    in-out property <string> speed-live-value: "—";
+    in-out property <string> speed-live-unit: "Mbps";
+    in-out property <string> speed-ping-text: "—";
+    in-out property <string> speed-jitter-text: "—";
+    in-out property <string> speed-download-text: "—";
+    in-out property <string> speed-upload-text: "—";
+    in-out property <string> speed-server-label: "";
+    in-out property <string> speed-isp-label: "";
+    in-out property <bool> speed-via-ghostdpi: false;
+    in-out property <string> speed-error: "";
+
     // Callbacks wired in Rust
+    callback start-speed-test();
+    callback cancel-speed-test();
     callback open-wizard();
     callback toggle-service();
     callback elevate-now();
@@ -313,7 +331,7 @@ export component AppWindow inherits Window {
                                     vertical-alignment: center;
                                 }
                                 Text {
-                                    text: "v2.0.1";
+                                    text: "v2.1.0";
                                     color: Theme.text-muted;
                                     font-family: Theme.font-ui;
                                     font-size: 10.5px;
@@ -361,6 +379,12 @@ export component AppWindow inherits Window {
                     label: is-tr ? "DNS Merkezi (23)" : "DNS Center (23)";
                     active: root.active-tab == 2;
                     clicked => { root.active-tab = 2; }
+                }
+                NavRailItem {
+                    icon-id: 13;
+                    label: is-tr ? "Hız Testi" : "Speed Test";
+                    active: root.active-tab == 5;
+                    clicked => { root.active-tab = 5; }
                 }
                 NavRailItem {
                     icon-id: 3;
@@ -734,6 +758,28 @@ export component AppWindow inherits Window {
                 uninstall-app => { root.uninstall-app(); }
             }
 
+            if root.active-tab == 5 : SpeedTestView {
+                width: 100%;
+                height: 100%;
+                is-tr: root.is-tr;
+                protection-on: root.protection-on;
+                running: root.speed-running;
+                phase: root.speed-phase;
+                progress: root.speed-progress;
+                live-value: root.speed-live-value;
+                live-unit: root.speed-live-unit;
+                ping-text: root.speed-ping-text;
+                jitter-text: root.speed-jitter-text;
+                download-text: root.speed-download-text;
+                upload-text: root.speed-upload-text;
+                server-label: root.speed-server-label;
+                isp-label: root.speed-isp-label;
+                via-ghostdpi: root.speed-via-ghostdpi;
+                error-text: root.speed-error;
+                start-test => { root.start-speed-test(); }
+                cancel-test => { root.cancel-speed-test(); }
+            }
+
             // Layer 2A: Cohesive 68px frosted header band with soft progressive lower fade (to 98px)
             Rectangle {
                 x: 0px;
@@ -814,7 +860,7 @@ export component AppWindow inherits Window {
                             VerticalLayout {
                                 alignment: center;
                                 ScalableIcon {
-                                    icon-id: root.active-tab;
+                                    icon-id: root.active-tab == 5 ? 13 : root.active-tab;
                                     tint: root.protection-on ? Theme.accent-1 : Theme.text-secondary;
                                     base-size: 16px;
                                     hover-size: 18px;
@@ -827,6 +873,7 @@ export component AppWindow inherits Window {
                                     : root.active-tab == 1 ? (is-tr ? "Kur / Onar Sihirbazı" : "Setup / Repair Wizard")
                                     : root.active-tab == 2 ? (is-tr ? "DNS Merkezi" : "DNS Center")
                                     : root.active-tab == 3 ? (is-tr ? "Site Testi ve Listeler" : "Site Test & Lists")
+                                    : root.active-tab == 5 ? (is-tr ? "Hız Testi" : "Speed Test")
                                     : (is-tr ? "Tanılama ve Gelişmiş" : "Diagnostics & Advanced");
                                 color: Theme.text-key;
                                 font-family: Theme.font-ui;

@@ -11,6 +11,7 @@ object SettingsStore {
     private const val CONFIG_FILE = "ghostdpi_config.json"
     private const val RUNTIME_FILE = "ghostdpi_runtime.json"
     private const val LOGS_FILE = "ghostdpi_logs.json"
+    private const val SPEEDTEST_FILE = "ghostdpi_speedtest.json"
 
     private fun writeAtomic(file: File, content: String) {
         val tmp = File(file.parentFile, "${file.name}.tmp")
@@ -57,5 +58,17 @@ object SettingsStore {
     fun saveLogs(context: Context, logsJson: String) {
         val file = File(context.filesDir, LOGS_FILE)
         runCatching { writeAtomic(file, logsJson) }
+    }
+
+    fun loadSpeedTest(context: Context): SpeedTestReport {
+        val file = File(context.filesDir, SPEEDTEST_FILE)
+        if (!file.exists()) return SpeedTestReport()
+        return runCatching { SpeedTestReport.fromJson(file.readText(Charsets.UTF_8)) }
+            .getOrElse { SpeedTestReport() }
+    }
+
+    fun saveSpeedTestJson(context: Context, json: String) {
+        val file = File(context.filesDir, SPEEDTEST_FILE)
+        runCatching { writeAtomic(file, json) }
     }
 }

@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -86,6 +87,7 @@ import com.artapa.ghostdpi.model.GhostConfig
 import com.artapa.ghostdpi.model.RuntimeState
 import com.artapa.ghostdpi.model.SettingsStore
 import com.artapa.ghostdpi.model.SiteProbeReport
+import com.artapa.ghostdpi.model.SpeedTestReport
 import com.artapa.ghostdpi.ui.components.GhostLogoMark
 import com.artapa.ghostdpi.ui.components.LocalMotionClock
 import com.artapa.ghostdpi.ui.components.ProvideMotionClock
@@ -95,6 +97,7 @@ import com.artapa.ghostdpi.ui.screens.AppsSitesScreen
 import com.artapa.ghostdpi.ui.screens.DnsCenterScreen
 import com.artapa.ghostdpi.ui.screens.HomeScreen
 import com.artapa.ghostdpi.ui.screens.SettingsScreen
+import com.artapa.ghostdpi.ui.screens.SpeedTestScreen
 import com.artapa.ghostdpi.ui.theme.GhostColors
 import com.artapa.ghostdpi.ui.theme.GhostDpiTheme
 import com.artapa.ghostdpi.util.DeviceHelpers
@@ -104,6 +107,9 @@ import com.artapa.ghostdpi.util.UpdateCheckResult
 import com.artapa.ghostdpi.vpn.GhostDpiVpnService
 import com.artapa.ghostdpi.vpn.NativeBridge
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -125,6 +131,8 @@ class MainActivity : ComponentActivity() {
     private var probeReport by mutableStateOf<SiteProbeReport?>(null)
     private var checkingUpdate by mutableStateOf(false)
     private var updateResult by mutableStateOf<UpdateCheckResult?>(null)
+    private var speedTestReport by mutableStateOf(SpeedTestReport())
+    private var localSpeedPollJob: Job? = null
     private var activeTab by mutableIntStateOf(0)
 
     private val vpnPermissionLauncher =
@@ -142,7 +150,12 @@ class MainActivity : ComponentActivity() {
 
     private val statusReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            refreshRuntimeFromStore()
+            when (intent?.action) {
+                GhostDpiVpnService.ACTION_SPEEDTEST_CHANGED -> {
+                    speedTestReport = SettingsStore.loadSpeedTest(this@MainActivity)
+                }
+                else -> refreshRuntimeFromStore()
+            }
         }
     }
 
@@ -179,7 +192,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        val filter = IntentFilter(GhostDpiVpnService.ACTION_STATUS_CHANGED)
+        val filter = IntentFilter().apply {
+            addAction(GhostDpiVpnService.ACTION_STATUS_CHANGED)
+            addAction(GhostDpiVpnService.ACTION_SPEEDTEST_CHANGED)
+        }
         ContextCompat.registerReceiver(
             this,
             statusReceiver,
@@ -330,6 +346,10 @@ class MainActivity : ComponentActivity() {
                         bypassedOk = o.optBoolean("bypassed_ok", false),
                         directMs = o.optInt("direct_ms", 0),
                         bypassedMs = o.optInt("bypassed_ms", 0),
+                        directTcpMs = o.optInt("direct_tcp_ms", 0),
+                        directTlsMs = o.optInt("direct_tls_ms", 0),
+                        bypassedTcpMs = o.optInt("bypassed_tcp_ms", 0),
+                        bypassedTlsMs = o.optInt("bypassed_tls_ms", 0),
                         suggestedStrategy = o.optString("suggested_strategy", ""),
                     )
                 }.getOrNull()
@@ -349,6 +369,59 @@ class MainActivity : ComponentActivity() {
             updateResult = res
             checkingUpdate = false
         }
+    }
+
+    private fun startSpeedTest() {
+        if (speedTestReport.isRunning) return
+        localSpeedPollJob?.cancel()
+        localSpeedPollJob = null
+
+        if (runtime.running) {
+            speedTestReport = SpeedTestReport(phase = "discovering", progress = 0.03f, viaGhostDpi = true)
+            val start = Intent(this, GhostDpiVpnService::class.java).apply {
+                action = GhostDpiVpnService.ACTION_SPEEDTEST_START
+            }
+            ContextCompat.startForegroundService(this, start)
+            return
+        }
+
+        speedTestReport = SpeedTestReport(phase = "discovering", progress = 0.03f, viaGhostDpi = false)
+        localSpeedPollJob = lifecycleScope.launch {
+            val loaded = withContext(Dispatchers.IO) { NativeBridge.ensureLoaded() }
+            if (!loaded) {
+                speedTestReport = SpeedTestReport(phase = "error", error = "Native library unavailable.")
+                return@launch
+            }
+            withContext(Dispatchers.IO) {
+                NativeBridge.startSpeedTest(0, "", null)
+            }
+            while (isActive) {
+                val snap = withContext(Dispatchers.IO) {
+                    SpeedTestReport.fromJson(NativeBridge.getSpeedTestJson())
+                }
+                speedTestReport = snap
+                if (!snap.isRunning) break
+                delay(140)
+            }
+        }
+    }
+
+    private fun cancelSpeedTest() {
+        localSpeedPollJob?.cancel()
+        localSpeedPollJob = null
+        if (runtime.running) {
+            val cancel = Intent(this, GhostDpiVpnService::class.java).apply {
+                action = GhostDpiVpnService.ACTION_SPEEDTEST_CANCEL
+            }
+            startService(cancel)
+        } else {
+            lifecycleScope.launch(Dispatchers.IO) {
+                if (NativeBridge.ensureLoaded()) {
+                    NativeBridge.cancelSpeedTest()
+                }
+            }
+        }
+        speedTestReport = speedTestReport.copy(phase = "cancelled")
     }
 
     @Composable
@@ -376,8 +449,8 @@ class MainActivity : ComponentActivity() {
         ) {
             // 1. Full-bleed atmospheric obsidian + dithered emerald glow + halftone world map
             WorldMapBackdrop(
-                protectionOn = runtime.running,
-                isHome = activeTab == 0,
+                protectionOn = runtime.running || speedTestReport.isRunning,
+                isHome = activeTab == 0 || activeTab == 2,
             )
 
             // 2. Scrollable content layer (glides smoothly under floating top & bottom glass veils)
@@ -399,7 +472,7 @@ class MainActivity : ComponentActivity() {
                     },
                     onOpenWirelessSettings = { DeviceHelpers.openWirelessSettings(this@MainActivity) },
                     onOpenDnsTab = { activeTab = 1 },
-                    onOpenBackgroundGuide = { activeTab = 3 },
+                    onOpenBackgroundGuide = { activeTab = 4 },
                     onAcceptConsent = {
                         updateConfig(reloadIfRunning = false) { it.copy(consentAccepted = true) }
                     },
@@ -427,7 +500,15 @@ class MainActivity : ComponentActivity() {
                     },
                     onStartRace = ::runDnsRace,
                 )
-                2 -> AppsSitesScreen(
+                2 -> SpeedTestScreen(
+                    config = config,
+                    runtime = runtime,
+                    report = speedTestReport,
+                    contentPadding = screenPadding,
+                    onStartTest = ::startSpeedTest,
+                    onCancelTest = ::cancelSpeedTest,
+                )
+                3 -> AppsSitesScreen(
                     config = config,
                     installedApps = installedApps,
                     contentPadding = screenPadding,
@@ -492,7 +573,7 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                 )
-                3 -> SettingsScreen(
+                4 -> SettingsScreen(
                     config = config,
                     ignoringBattery = ignoringBattery,
                     logs = logs,
@@ -523,7 +604,7 @@ class MainActivity : ComponentActivity() {
                     },
                     onCheckUpdates = ::runUpdateCheck,
                     onOpenReleaseUrl = { url ->
-                        if (url.startsWith("https://github.com/artapa-labs/GhostDPI/")) {
+                        if (DeviceHelpers.isTrustedReleaseUrl(url)) {
                             runCatching {
                                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                             }
@@ -718,6 +799,7 @@ private fun GhostBottomBar(
     val tabs = listOf(
         NavTab("Koruma", "Home", Icons.Rounded.Shield),
         NavTab("DNS", "DNS", Icons.Rounded.Dns),
+        NavTab("Hız", "Speed", Icons.Rounded.Speed),
         NavTab("Listeler", "Lists", Icons.Rounded.Apps),
         NavTab("Ayarlar", "Settings", Icons.Rounded.Tune),
     )
@@ -752,8 +834,8 @@ private fun GhostBottomBar(
                     ),
                     shape = dockShape,
                 )
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(horizontal = 5.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             tabs.forEachIndexed { idx, tab ->
                 val selected = idx == activeTab
@@ -828,10 +910,11 @@ private fun GhostBottomBar(
                         text = if (isTr) tab.labelTr else tab.labelEn,
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                         ),
                         color = labelColor,
                         maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }

@@ -1,4 +1,4 @@
-﻿; GhostDPI setup (Inno Setup 7). Installs the native v2.0.1 binaries into C:\Program Files\GhostDPI,
+﻿; GhostDPI setup (Inno Setup 7). Installs the native v2.1.0 binaries into C:\Program Files\GhostDPI,
 ; cleans up any legacy v1.x PowerShell scripts while preserving state.json and site lists, adds
 ; Start Menu shortcuts (desktop on request) and an entry in Windows' installed apps, then opens
 ; GhostDPI.exe to guide first-time setup or silently restart an upgraded service.

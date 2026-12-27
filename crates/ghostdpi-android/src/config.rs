@@ -65,7 +65,7 @@ impl Default for AndroidConfig {
             dns_bootstrap: String::new(),
             block_quic: true,
             http_hostcase: true,
-            split_delay_ms: 20,
+            split_delay_ms: 1,
             list_mode: "exclude".into(),
             exclude: Vec::new(),
             include: Vec::new(),
@@ -142,6 +142,12 @@ mod tests {
         assert_eq!(DpiStrategy::from_id("direct"), DpiStrategy::Direct);
         assert_eq!(DpiStrategy::from_id("unknown"), DpiStrategy::TlsrecSni);
         assert_eq!(DpiStrategy::TlsrecSni.id(), "tlsrec_sni");
+    }
+
+    #[test]
+    fn default_split_delay_is_low_latency() {
+        let cfg = AndroidConfig::default();
+        assert_eq!(cfg.split_delay_ms, 1);
     }
 
     #[test]

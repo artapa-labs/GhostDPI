@@ -41,6 +41,10 @@ pub struct SiteProbeResult {
     pub bypassed_ok: bool,
     pub direct_ms: u32,
     pub bypassed_ms: u32,
+    pub direct_tcp_ms: u32,
+    pub direct_tls_ms: u32,
+    pub bypassed_tcp_ms: u32,
+    pub bypassed_tls_ms: u32,
     pub suggested_strategy: String,
 }
 
@@ -79,22 +83,24 @@ async fn tls_handshake_direct(
     connector: &TlsConnector,
     protect: Option<&ProtectFn>,
     timeout: Duration,
-) -> (bool, u32) {
-    let start = Instant::now();
+) -> (bool, u32, u32) {
+    let t_tcp = Instant::now();
     let addr = SocketAddr::new(IpAddr::V4(ip), 443);
     let Ok(tcp) = connect_protected_tcp(addr, timeout, protect).await else {
-        return (false, 0);
+        return (false, 0, 0);
     };
+    let tcp_ms = t_tcp.elapsed().as_millis().min(9999).max(1) as u32;
     let Ok(sni) = ServerName::try_from(host.to_string()) else {
-        return (false, 0);
+        return (false, tcp_ms, 0);
     };
+    let t_tls = Instant::now();
     let ok = tokio::time::timeout(timeout, connector.connect(sni, tcp))
         .await
         .ok()
         .and_then(|r| r.ok())
         .is_some();
-    let ms = start.elapsed().as_millis().min(9999) as u32;
-    (ok, if ok { ms.max(1) } else { 0 })
+    let tls_ms = t_tls.elapsed().as_millis().min(9999).max(1) as u32;
+    (ok, tcp_ms, if ok { tls_ms } else { 0 })
 }
 
 async fn tls_handshake_via_socks5(
@@ -103,9 +109,9 @@ async fn tls_handshake_via_socks5(
     host: &str,
     connector: &TlsConnector,
     timeout: Duration,
-) -> (bool, u32) {
-    let start = Instant::now();
+) -> (bool, u32, u32) {
     let res = tokio::time::timeout(timeout, async {
+        let t_tcp = Instant::now();
         let mut sock = TcpStream::connect(("127.0.0.1", proxy_port)).await.ok()?;
         let _ = sock.set_nodelay(true);
         sock.write_all(&[5, 1, 0]).await.ok()?;
@@ -123,16 +129,20 @@ async fn tls_handshake_via_socks5(
         if rep[1] != 0 {
             return None;
         }
+        let tcp_ms = t_tcp.elapsed().as_millis().min(9999).max(1) as u32;
         let sni = ServerName::try_from(host.to_string()).ok()?;
+        let t_tls = Instant::now();
         connector.connect(sni, sock).await.ok()?;
-        Some(())
+        let tls_ms = t_tls.elapsed().as_millis().min(9999).max(1) as u32;
+        Some((tcp_ms, tls_ms))
     })
     .await
     .ok()
-    .flatten()
-    .is_some();
-    let ms = start.elapsed().as_millis().min(9999) as u32;
-    (res, if res { ms.max(1) } else { 0 })
+    .flatten();
+    match res {
+        Some((tcp_ms, tls_ms)) => (true, tcp_ms, tls_ms),
+        None => (false, 0, 0),
+    }
 }
 
 async fn resolve_host_ipv4(doh: &DohClient, host: &str) -> Option<Ipv4Addr> {
@@ -155,6 +165,10 @@ pub async fn probe_site(
             bypassed_ok: false,
             direct_ms: 0,
             bypassed_ms: 0,
+            direct_tcp_ms: 0,
+            direct_tls_ms: 0,
+            bypassed_tcp_ms: 0,
+            bypassed_tls_ms: 0,
             suggested_strategy: String::new(),
         };
     };
@@ -163,7 +177,7 @@ pub async fn probe_site(
     let timeout = Duration::from_millis(3000);
 
     // 1) Control check via Cloudflare 1.1.1.1:443 to separate offline from ISP block.
-    let (control_ok, _) = tls_handshake_direct(
+    let (control_ok, _, _) = tls_handshake_direct(
         Ipv4Addr::new(1, 1, 1, 1),
         "1.1.1.1",
         &connector,
@@ -180,6 +194,10 @@ pub async fn probe_site(
             bypassed_ok: false,
             direct_ms: 0,
             bypassed_ms: 0,
+            direct_tcp_ms: 0,
+            direct_tls_ms: 0,
+            bypassed_tcp_ms: 0,
+            bypassed_tls_ms: 0,
             suggested_strategy: String::new(),
         };
     }
@@ -195,13 +213,22 @@ pub async fn probe_site(
             bypassed_ok: false,
             direct_ms: 0,
             bypassed_ms: 0,
+            direct_tcp_ms: 0,
+            direct_tls_ms: 0,
+            bypassed_tcp_ms: 0,
+            bypassed_tls_ms: 0,
             suggested_strategy: cfg.strategy.id().to_string(),
         };
     };
 
     // 3) Direct TLS check (untouched).
-    let (direct_ok, direct_ms) =
+    let (direct_ok, direct_tcp_ms, direct_tls_ms) =
         tls_handshake_direct(ip, &host, &connector, protect.as_ref(), timeout).await;
+    let direct_ms = if direct_ok {
+        direct_tcp_ms.saturating_add(direct_tls_ms)
+    } else {
+        0
+    };
 
     // 4) Bypassed TLS check across candidate strategies if direct failed (or test active strategy).
     let candidates = if direct_ok {
@@ -216,6 +243,8 @@ pub async fn probe_site(
     };
 
     let mut bypassed_ok = direct_ok;
+    let mut bypassed_tcp_ms = direct_tcp_ms;
+    let mut bypassed_tls_ms = direct_tls_ms;
     let mut bypassed_ms = direct_ms;
     let mut winner = if direct_ok {
         DpiStrategy::Direct
@@ -231,12 +260,14 @@ pub async fn probe_site(
             test_cfg.auto_exclude.clear();
             test_cfg.list_mode = "exclude".into();
             if let Ok(srv) = start_socks5_server(test_cfg, protect.clone()).await {
-                let (ok, ms) =
+                let (ok, tcp_ms, tls_ms) =
                     tls_handshake_via_socks5(srv.port, ip, &host, &connector, timeout).await;
                 srv.stop();
                 if ok {
                     bypassed_ok = true;
-                    bypassed_ms = ms;
+                    bypassed_tcp_ms = tcp_ms;
+                    bypassed_tls_ms = tls_ms;
+                    bypassed_ms = tcp_ms.saturating_add(tls_ms);
                     winner = strat;
                     break;
                 }
@@ -253,6 +284,10 @@ pub async fn probe_site(
         bypassed_ok,
         direct_ms,
         bypassed_ms,
+        direct_tcp_ms,
+        direct_tls_ms,
+        bypassed_tcp_ms,
+        bypassed_tls_ms,
         suggested_strategy: winner.id().to_string(),
     }
 }
@@ -260,7 +295,7 @@ pub async fn probe_site(
 pub async fn auto_tune(cfg: &AndroidConfig, protect: Option<ProtectFn>) -> AutoTuneResult {
     let connector = build_tls_connector();
     let timeout = Duration::from_millis(2600);
-    let (control_ok, _) = tls_handshake_direct(
+    let (control_ok, _, _) = tls_handshake_direct(
         Ipv4Addr::new(1, 1, 1, 1),
         "1.1.1.1",
         &connector,
@@ -309,7 +344,7 @@ pub async fn auto_tune(cfg: &AndroidConfig, protect: Option<ProtectFn>) -> AutoT
         let mut passed = 0usize;
         if strat == DpiStrategy::Direct {
             for &(h, ip) in &resolved {
-                let (ok, _) =
+                let (ok, _, _) =
                     tls_handshake_direct(ip, h, &connector, protect.as_ref(), timeout).await;
                 if ok {
                     passed += 1;
@@ -323,7 +358,7 @@ pub async fn auto_tune(cfg: &AndroidConfig, protect: Option<ProtectFn>) -> AutoT
             test_cfg.auto_exclude.clear();
             if let Ok(srv) = start_socks5_server(test_cfg, protect.clone()).await {
                 for &(h, ip) in &resolved {
-                    let (ok, _) =
+                    let (ok, _, _) =
                         tls_handshake_via_socks5(srv.port, ip, h, &connector, timeout).await;
                     if ok {
                         passed += 1;
@@ -386,5 +421,28 @@ mod tests {
             .unwrap();
         let res = rt.block_on(probe_site("bad host!!", &AndroidConfig::default(), None));
         assert_eq!(res.verdict, BlockVerdict::InvalidHost);
+    }
+
+    #[test]
+    fn site_probe_result_serializes_separate_tcp_and_tls_ms() {
+        let report = SiteProbeResult {
+            host: "example.com".into(),
+            verdict: BlockVerdict::Clean,
+            doh_ip: "93.184.216.34".into(),
+            direct_ok: true,
+            bypassed_ok: true,
+            direct_ms: 48,
+            bypassed_ms: 48,
+            direct_tcp_ms: 17,
+            direct_tls_ms: 31,
+            bypassed_tcp_ms: 17,
+            bypassed_tls_ms: 31,
+            suggested_strategy: "direct".into(),
+        };
+        let json = serde_json::to_string(&report).unwrap();
+        assert!(json.contains("\"direct_tcp_ms\":17"));
+        assert!(json.contains("\"direct_tls_ms\":31"));
+        assert!(json.contains("\"bypassed_tcp_ms\":17"));
+        assert!(json.contains("\"bypassed_tls_ms\":31"));
     }
 }

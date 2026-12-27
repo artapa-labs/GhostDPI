@@ -8,7 +8,11 @@ use schannel::schannel_cred::{Direction, SchannelCred};
 use schannel::tls_stream;
 use std::collections::HashSet;
 use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
+
+const DNS_BENCH_CONCURRENCY: usize = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProbeError {
@@ -417,18 +421,51 @@ pub struct DnsBenchResult {
     pub score: u32,
 }
 
-/// Measures warm DoH latency + TCP 443 RTT to the resolved CDN node for each provider in parallel.
+pub fn run_bounded_parallel<T, R, F>(items: &[T], max_workers: usize, f: F) -> Vec<R>
+where
+    T: Sync,
+    R: Send,
+    F: Fn(&T) -> R + Sync,
+{
+    if items.is_empty() {
+        return Vec::new();
+    }
+    let worker_count = max_workers.clamp(1, items.len());
+    let next_idx = AtomicUsize::new(0);
+    let slots: Mutex<Vec<Option<R>>> = Mutex::new((0..items.len()).map(|_| None).collect());
+
+    std::thread::scope(|s| {
+        for _ in 0..worker_count {
+            let next_ref = &next_idx;
+            let slots_ref = &slots;
+            let f_ref = &f;
+            s.spawn(move || loop {
+                let idx = next_ref.fetch_add(1, Ordering::Relaxed);
+                if idx >= items.len() {
+                    break;
+                }
+                let val = f_ref(&items[idx]);
+                if let Ok(mut guard) = slots_ref.lock() {
+                    guard[idx] = Some(val);
+                }
+            });
+        }
+    });
+
+    slots
+        .into_inner()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|slot| slot.expect("every benchmark slot filled"))
+        .collect()
+}
+
+/// Measures warm DoH latency + TCP 443 RTT to the resolved CDN node with bounded concurrency
+/// (max 4 workers) so 23 providers do not saturate home routers and inflate ms readings.
 pub fn benchmark_dns_providers(providers: &[&DnsProvider], timeout_ms: u32) -> Vec<DnsBenchResult> {
     let query = build_dns_a_query(CDN_BENCH_HOST);
-    std::thread::scope(|s| {
-        let handles: Vec<_> = providers
-            .iter()
-            .map(|p| {
-                let q = &query;
-                s.spawn(move || bench_one_provider(p.id, p.host, 443, p.path, q, timeout_ms))
-            })
-            .collect();
-        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    run_bounded_parallel(providers, DNS_BENCH_CONCURRENCY, |p| {
+        bench_one_provider(p.id, p.host, 443, p.path, &query, timeout_ms)
     })
 }
 
@@ -592,7 +629,7 @@ fn bench_one_provider(
             if min_doh == u32::MAX {
                 return res;
             }
-            res.doh_ms = min_doh;
+            res.doh_ms = min_doh.max(1);
             if let Some((_, ips)) = parse_dns_a_reply(&last_body) {
                 if let Some(cdn_ip) = ips.into_iter().next() {
                     if let Ok(ip_addr) = cdn_ip.parse::<IpAddr>() {
@@ -608,7 +645,7 @@ fn bench_one_provider(
                             }
                         }
                         if min_tcp != u32::MAX {
-                            res.cdn_tcp_ms = min_tcp;
+                            res.cdn_tcp_ms = min_tcp.max(1);
                         }
                     }
                     res.cdn_ip = cdn_ip;
@@ -1034,5 +1071,40 @@ mod tests {
         let (rcode, ips) = parse_dns_a_reply(&r).unwrap();
         assert_eq!(rcode, 0);
         assert_eq!(ips, vec!["93.184.216.34"]);
+    }
+
+    #[test]
+    fn bounded_parallel_caps_active_workers_and_preserves_order() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let active = AtomicUsize::new(0);
+        let peak = AtomicUsize::new(0);
+        let items: Vec<usize> = (0..12).collect();
+
+        let out = run_bounded_parallel(&items, 4, |&v| {
+            let now = active.fetch_add(1, Ordering::SeqCst) + 1;
+            peak.fetch_max(now, Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(12));
+            active.fetch_sub(1, Ordering::SeqCst);
+            v * 10
+        });
+
+        assert_eq!(out, (0..12).map(|v| v * 10).collect::<Vec<_>>());
+        assert!(peak.load(Ordering::SeqCst) <= 4, "peak concurrency exceeded 4");
+        assert!(peak.load(Ordering::SeqCst) >= 2, "expected parallel execution");
+    }
+
+    #[test]
+    #[ignore = "live network dns race"]
+    fn live_dns_race_smoke() {
+        let t0 = Instant::now();
+        let all = benchmark_all_dns(3500);
+        let ok_count = all.iter().filter(|r| r.ok).count();
+        println!("LIVE DESKTOP DNS RACE (23 providers, max 4 workers) in {:.2}s: {ok_count}/{} ok", t0.elapsed().as_secs_f64(), all.len());
+        let mut sorted = all.clone();
+        sorted.sort_by_key(|r| if r.ok { r.doh_ms } else { u32::MAX });
+        for r in sorted.iter().take(8) {
+            println!("  {:<20} ok={} doh={}ms cdn_tcp={}ms ip={}", r.profile, r.ok, r.doh_ms, r.cdn_tcp_ms, r.cdn_ip);
+        }
+        assert!(ok_count >= 18);
     }
 }

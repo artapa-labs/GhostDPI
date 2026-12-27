@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -30,6 +31,7 @@ data class UpdateCheckResult(
     val releaseUrl: String,
     val hasUpdate: Boolean,
     val error: String = "",
+    val apkDownloadUrl: String = "",
 )
 
 object DeviceHelpers {
@@ -204,39 +206,120 @@ object DeviceHelpers {
         else String.format("%02d:%02d", m, s)
     }
 
+    private const val RELEASES_FALLBACK_URL = "https://github.com/artapa-labs/GhostDPI/releases"
+
+    fun isTrustedReleaseUrl(url: String): Boolean {
+        val trimmed = url.trim()
+        return trimmed.startsWith("https://github.com/artapa-labs/GhostDPI/") ||
+            trimmed.startsWith("https://objects.githubusercontent.com/")
+    }
+
+    fun parseSemver(raw: String): Triple<Int, Int, Int>? {
+        val cleaned = raw.trim()
+            .removePrefix("android-v")
+            .removePrefix("Android-v")
+            .removePrefix("v")
+            .removePrefix("V")
+            .substringBefore('-')
+            .substringBefore('+')
+        val parts = cleaned.split('.')
+        if (parts.isEmpty() || parts.size > 3) return null
+        val major = parts.getOrNull(0)?.toIntOrNull() ?: return null
+        val minor = parts.getOrNull(1)?.toIntOrNull() ?: 0
+        val patch = parts.getOrNull(2)?.toIntOrNull() ?: 0
+        if (major < 0 || minor < 0 || patch < 0) return null
+        return Triple(major, minor, patch)
+    }
+
+    fun isNewerVersion(latestTag: String, currentVersion: String): Boolean {
+        val latest = parseSemver(latestTag) ?: return false
+        val current = parseSemver(currentVersion) ?: return false
+        return compareSemver(latest, current) > 0
+    }
+
+    private fun compareSemver(a: Triple<Int, Int, Int>, b: Triple<Int, Int, Int>): Int {
+        if (a.first != b.first) return a.first.compareTo(b.first)
+        if (a.second != b.second) return a.second.compareTo(b.second)
+        return a.third.compareTo(b.third)
+    }
+
+    fun parseLatestAndroidRelease(releasesJson: String, currentVersion: String): UpdateCheckResult {
+        val arr = runCatching { JSONArray(releasesJson) }.getOrNull()
+            ?: return UpdateCheckResult("", RELEASES_FALLBACK_URL, false, "Invalid release payload")
+
+        var bestVer: Triple<Int, Int, Int>? = null
+        var bestTag = ""
+        var bestHtmlUrl = RELEASES_FALLBACK_URL
+        var bestApkUrl = ""
+
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            if (obj.optBoolean("draft", false) || obj.optBoolean("prerelease", false)) continue
+            val tag = obj.optString("tag_name", "").trim()
+            if (tag.isEmpty()) continue
+
+            var apkUrl = ""
+            val assets = obj.optJSONArray("assets")
+            if (assets != null) {
+                for (aIdx in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(aIdx) ?: continue
+                    val name = asset.optString("name", "")
+                    if (name.endsWith(".apk", ignoreCase = true)) {
+                        val dl = asset.optString("browser_download_url", "")
+                        if (isTrustedReleaseUrl(dl)) {
+                            apkUrl = dl
+                            break
+                        }
+                    }
+                }
+            }
+
+            val isAndroidTag = tag.startsWith("android-v", ignoreCase = true)
+            if (!isAndroidTag && apkUrl.isEmpty()) continue
+
+            val ver = parseSemver(tag) ?: continue
+            if (bestVer == null || compareSemver(ver, bestVer) > 0) {
+                bestVer = ver
+                bestTag = tag
+                val html = obj.optString("html_url", RELEASES_FALLBACK_URL)
+                bestHtmlUrl = if (isTrustedReleaseUrl(html)) html else RELEASES_FALLBACK_URL
+                bestApkUrl = apkUrl
+            }
+        }
+
+        if (bestVer == null) {
+            return UpdateCheckResult("", RELEASES_FALLBACK_URL, false)
+        }
+
+        return UpdateCheckResult(
+            latestTag = bestTag,
+            releaseUrl = bestHtmlUrl,
+            hasUpdate = isNewerVersion(bestTag, currentVersion),
+            apkDownloadUrl = bestApkUrl,
+        )
+    }
+
     fun checkGitHubUpdate(currentVersion: String): UpdateCheckResult {
         return try {
-            val url = URL("https://api.github.com/repos/artapa-labs/GhostDPI/releases/latest")
+            // Query recent releases list because /releases/latest points to the Windows release.
+            val url = URL("https://api.github.com/repos/artapa-labs/GhostDPI/releases?per_page=20")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 5000
-                readTimeout = 5000
+                connectTimeout = 6000
+                readTimeout = 6000
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("User-Agent", "GhostDPI-Android/$currentVersion")
             }
             val code = conn.responseCode
             if (code != 200) {
-                return UpdateCheckResult("", "https://github.com/artapa-labs/GhostDPI/releases", false, "HTTP $code")
+                return UpdateCheckResult("", RELEASES_FALLBACK_URL, false, "HTTP $code")
             }
             val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val obj = JSONObject(body)
-            val tag = obj.optString("tag_name", "")
-            val htmlUrl = obj.optString("html_url", "https://github.com/artapa-labs/GhostDPI/releases")
-            val hasAndroidAsset = obj.optJSONArray("assets")?.let { arr ->
-                (0 until arr.length()).any { idx ->
-                    arr.optJSONObject(idx)?.optString("name", "")?.endsWith(".apk", ignoreCase = true) == true
-                }
-            } ?: false
-            val cleanTag = tag.removePrefix("v").removePrefix("android-v")
-            UpdateCheckResult(
-                latestTag = tag,
-                releaseUrl = htmlUrl,
-                hasUpdate = hasAndroidAsset && cleanTag.isNotBlank() && cleanTag != currentVersion,
-            )
+            parseLatestAndroidRelease(body, currentVersion)
         } catch (e: Exception) {
             UpdateCheckResult(
                 latestTag = "",
-                releaseUrl = "https://github.com/artapa-labs/GhostDPI/releases",
+                releaseUrl = RELEASES_FALLBACK_URL,
                 hasUpdate = false,
                 error = e.message ?: "Network error",
             )

@@ -260,12 +260,27 @@ fun SettingsScreen(
                         color = if (updateResult.hasUpdate) GhostColors.Positive else GhostColors.TextSecondary,
                     )
                     if (updateResult.hasUpdate) {
+                        val cleanVer = updateResult.latestTag.removePrefix("android-v").removePrefix("v")
                         Spacer(Modifier.height(8.dp))
-                        EmeraldPrimaryButton(
-                            text = if (isTr) "GitHub Sürümlerini Aç" else "Open GitHub Releases",
-                            onClick = { onOpenReleaseUrl(updateResult.releaseUrl) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        if (updateResult.apkDownloadUrl.isNotBlank()) {
+                            EmeraldPrimaryButton(
+                                text = if (isTr) "APK İndir (v$cleanVer)" else "Download APK (v$cleanVer)",
+                                onClick = { onOpenReleaseUrl(updateResult.apkDownloadUrl) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            QuietActionButton(
+                                text = if (isTr) "GitHub Sürüm Notları" else "GitHub Release Notes",
+                                onClick = { onOpenReleaseUrl(updateResult.releaseUrl) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        } else {
+                            EmeraldPrimaryButton(
+                                text = if (isTr) "GitHub Sürümlerini Aç" else "Open GitHub Releases",
+                                onClick = { onOpenReleaseUrl(updateResult.releaseUrl) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
             }

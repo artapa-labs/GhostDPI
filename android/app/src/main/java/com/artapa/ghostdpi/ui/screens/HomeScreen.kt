@@ -605,19 +605,29 @@ private fun TelemetryTile(
     }
 }
 
-private fun formatProbeVerdict(report: SiteProbeReport, isTr: Boolean): Triple<String, String, String> =
-    when (report.verdict) {
+private fun formatProbeVerdict(report: SiteProbeReport, isTr: Boolean): Triple<String, String, String> {
+    val directTiming = if (report.directTcpMs > 0 && report.directTlsMs > 0) {
+        "TCP ${report.directTcpMs} ms · TLS ${report.directTlsMs} ms"
+    } else {
+        "${report.directMs} ms"
+    }
+    val bypassTiming = if (report.bypassedTcpMs > 0 && report.bypassedTlsMs > 0) {
+        "TCP ${report.bypassedTcpMs} ms · TLS ${report.bypassedTlsMs} ms"
+    } else {
+        "${report.bypassedMs} ms"
+    }
+    return when (report.verdict) {
         "clean" -> Triple(
             if (isTr) "Erişim Açık" else "Reachable",
             "positive",
-            if (isTr) "${report.host} doğrudan erişilebilir (${report.directMs} ms)."
-            else "${report.host} is directly reachable (${report.directMs} ms).",
+            if (isTr) "${report.host} doğrudan erişilebilir ($directTiming)."
+            else "${report.host} is directly reachable ($directTiming).",
         )
         "dpi_block" -> Triple(
             if (isTr) "DPI / SNI Engeli" else "DPI / SNI Block",
             "warning",
-            if (isTr) "Doğrudan engelleniyor, ancak GhostDPI (${report.suggestedStrategy}) ile ${report.bypassedMs} ms içinde açıldı."
-            else "Blocked directly, opened in ${report.bypassedMs} ms using GhostDPI (${report.suggestedStrategy}).",
+            if (isTr) "Doğrudan engelleniyor, ancak GhostDPI (${report.suggestedStrategy}) ile açıldı ($bypassTiming)."
+            else "Blocked directly, opened with GhostDPI (${report.suggestedStrategy}) ($bypassTiming).",
         )
         "dns_block" -> Triple(
             if (isTr) "DNS Engeli" else "DNS Block",
@@ -644,3 +654,4 @@ private fun formatProbeVerdict(report: SiteProbeReport, isTr: Boolean): Triple<S
             else "Please enter a valid domain name (for example: example.com).",
         )
     }
+}

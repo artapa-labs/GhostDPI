@@ -45,4 +45,13 @@ object NativeBridge {
 
     @JvmStatic
     external fun autoTuneJson(configJson: String, protector: SocketProtector?): String
+
+    @JvmStatic
+    external fun startSpeedTest(proxyPort: Int, authToken: String, protector: SocketProtector?)
+
+    @JvmStatic
+    external fun cancelSpeedTest()
+
+    @JvmStatic
+    external fun getSpeedTestJson(): String
 }

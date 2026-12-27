@@ -94,4 +94,76 @@ class GhostConfigTest {
         assertTrue("Expected >500 halftone continent dots, got ${dots.size}", dots.size > 500)
         assertTrue(dots.all { it.radius > 1.0f && it.baseAlpha in 0.0f..0.5f })
     }
+
+    @Test
+    fun legacySplitDelayMigratesFrom20To1WhileNewDefaultsTo1() {
+        assertEquals(1, GhostConfig().splitDelayMs)
+        val legacyJson = """{"strategy":"tlsrec_sni","split_delay_ms":20}"""
+        assertEquals(1, GhostConfig.fromJson(legacyJson).splitDelayMs)
+        val explicitV2Json = """{"strategy":"tlsrec_sni","config_version":2,"split_delay_ms":20}"""
+        assertEquals(20, GhostConfig.fromJson(explicitV2Json).splitDelayMs)
+    }
+
+    @Test
+    fun androidUpdaterSelectsLatestAndroidReleaseIgnoringWindowsDraftAndPrerelease() {
+        val releasesJson = """
+            [
+              {
+                "tag_name": "v2.5.0",
+                "draft": false,
+                "prerelease": false,
+                "html_url": "https://github.com/artapa-labs/GhostDPI/releases/tag/v2.5.0",
+                "assets": [
+                  {"name": "GhostDPI-2.5.0-Setup.exe", "browser_download_url": "https://github.com/artapa-labs/GhostDPI/releases/download/v2.5.0/GhostDPI-2.5.0-Setup.exe"}
+                ]
+              },
+              {
+                "tag_name": "android-v9.0.0-beta1",
+                "draft": false,
+                "prerelease": true,
+                "html_url": "https://github.com/artapa-labs/GhostDPI/releases/tag/android-v9.0.0-beta1",
+                "assets": [
+                  {"name": "GhostDPI-Android-9.0.0-beta1.apk", "browser_download_url": "https://github.com/artapa-labs/GhostDPI/releases/download/android-v9.0.0-beta1/GhostDPI-Android-9.0.0-beta1.apk"}
+                ]
+              },
+              {
+                "tag_name": "android-v2.1.0",
+                "draft": false,
+                "prerelease": false,
+                "html_url": "https://github.com/artapa-labs/GhostDPI/releases/tag/android-v2.1.0",
+                "assets": [
+                  {"name": "GhostDPI-Android-2.1.0.apk", "browser_download_url": "https://github.com/artapa-labs/GhostDPI/releases/download/android-v2.1.0/GhostDPI-Android-2.1.0.apk"}
+                ]
+              },
+              {
+                "tag_name": "android-v2.0.1",
+                "draft": false,
+                "prerelease": false,
+                "html_url": "https://github.com/artapa-labs/GhostDPI/releases/tag/android-v2.0.1",
+                "assets": [
+                  {"name": "GhostDPI-Android-2.0.1.apk", "browser_download_url": "https://github.com/artapa-labs/GhostDPI/releases/download/android-v2.0.1/GhostDPI-Android-2.0.1.apk"}
+                ]
+              }
+            ]
+        """.trimIndent()
+
+        val updateFromOld = DeviceHelpers.parseLatestAndroidRelease(releasesJson, "2.0.1")
+        assertTrue(updateFromOld.hasUpdate)
+        assertEquals("android-v2.1.0", updateFromOld.latestTag)
+        assertEquals(
+            "https://github.com/artapa-labs/GhostDPI/releases/download/android-v2.1.0/GhostDPI-Android-2.1.0.apk",
+            updateFromOld.apkDownloadUrl,
+        )
+
+        val upToDate = DeviceHelpers.parseLatestAndroidRelease(releasesJson, "2.1.0")
+        assertFalse(upToDate.hasUpdate)
+        assertEquals("android-v2.1.0", upToDate.latestTag)
+
+        val ahead = DeviceHelpers.parseLatestAndroidRelease(releasesJson, "2.2.0")
+        assertFalse(ahead.hasUpdate)
+
+        assertTrue(DeviceHelpers.isNewerVersion("android-v2.10.0", "2.2.0"))
+        assertFalse(DeviceHelpers.isNewerVersion("android-v2.1.0", "2.1.0"))
+        assertFalse(DeviceHelpers.isNewerVersion("android-v2.0.9", "2.1.0"))
+    }
 }

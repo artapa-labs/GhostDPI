@@ -82,6 +82,10 @@ data class SiteProbeReport(
     val bypassedOk: Boolean,
     val directMs: Int,
     val bypassedMs: Int,
+    val directTcpMs: Int = 0,
+    val directTlsMs: Int = 0,
+    val bypassedTcpMs: Int = 0,
+    val bypassedTlsMs: Int = 0,
     val suggestedStrategy: String,
 )
 
@@ -92,6 +96,49 @@ data class AutoTuneReport(
     val controlOk: Boolean,
 )
 
+data class SpeedTestReport(
+    val phase: String = "idle",
+    val progress: Float = 0f,
+    val liveMbps: Double = 0.0,
+    val pingMs: Double = 0.0,
+    val jitterMs: Double = 0.0,
+    val downloadMbps: Double = 0.0,
+    val uploadMbps: Double = 0.0,
+    val serverLabel: String = "",
+    val ispLabel: String = "",
+    val provider: String = "",
+    val viaGhostDpi: Boolean = false,
+    val error: String = "",
+) {
+    val isRunning: Boolean
+        get() = phase == "discovering" || phase == "ping" || phase == "download" || phase == "upload"
+
+    companion object {
+        fun fromJson(raw: String?): SpeedTestReport {
+            if (raw.isNullOrBlank()) return SpeedTestReport()
+            return try {
+                val o = JSONObject(raw)
+                SpeedTestReport(
+                    phase = o.optString("phase", "idle"),
+                    progress = o.optDouble("progress", 0.0).toFloat().coerceIn(0f, 1f),
+                    liveMbps = o.optDouble("live_mbps", 0.0).takeIf { it.isFinite() } ?: 0.0,
+                    pingMs = o.optDouble("ping_ms", 0.0).takeIf { it.isFinite() } ?: 0.0,
+                    jitterMs = o.optDouble("jitter_ms", 0.0).takeIf { it.isFinite() } ?: 0.0,
+                    downloadMbps = o.optDouble("download_mbps", 0.0).takeIf { it.isFinite() } ?: 0.0,
+                    uploadMbps = o.optDouble("upload_mbps", 0.0).takeIf { it.isFinite() } ?: 0.0,
+                    serverLabel = o.optString("server_label", ""),
+                    ispLabel = o.optString("isp_label", ""),
+                    provider = o.optString("provider", ""),
+                    viaGhostDpi = o.optBoolean("via_ghostdpi", false),
+                    error = o.optString("error", ""),
+                )
+            } catch (_: Exception) {
+                SpeedTestReport()
+            }
+        }
+    }
+}
+
 data class GhostConfig(
     val strategy: DpiStrategy = DpiStrategy.TLSREC_SNI,
     val dnsEnabled: Boolean = true,
@@ -100,7 +147,7 @@ data class GhostConfig(
     val dnsBootstrap: String = "",
     val blockQuic: Boolean = true,
     val httpHostcase: Boolean = true,
-    val splitDelayMs: Int = 20,
+    val splitDelayMs: Int = 1,
     val listMode: String = "exclude",
     val excludeDomains: List<String> = emptyList(),
     val includeDomains: List<String> = emptyList(),
@@ -118,6 +165,7 @@ data class GhostConfig(
         put("block_quic", blockQuic)
         put("http_hostcase", httpHostcase)
         put("split_delay_ms", splitDelayMs.coerceIn(0, 250))
+        put("config_version", CONFIG_VERSION)
         put("list_mode", if (listMode == "include") "include" else "exclude")
         put("exclude", JSONArray(excludeDomains))
         put("include", JSONArray(includeDomains))
@@ -136,6 +184,7 @@ data class GhostConfig(
         put("block_quic", blockQuic)
         put("http_hostcase", httpHostcase)
         put("split_delay_ms", splitDelayMs.coerceIn(0, 250))
+        put("config_version", CONFIG_VERSION)
         put("list_mode", if (listMode == "include") "include" else "exclude")
         put("exclude", JSONArray(excludeDomains))
         put("include", JSONArray(includeDomains))
@@ -143,10 +192,16 @@ data class GhostConfig(
     }.toString()
 
     companion object {
+        const val CONFIG_VERSION = 2
+
         fun fromJson(raw: String?): GhostConfig {
             if (raw.isNullOrBlank()) return GhostConfig()
             return try {
                 val obj = JSONObject(raw)
+                val cfgVersion = obj.optInt("config_version", 1)
+                val rawDelay = obj.optInt("split_delay_ms", 1).coerceIn(0, 250)
+                // Migrate legacy v2.0.x hardcoded 20 ms split delay to 1 ms for faster TLS setup.
+                val migratedDelay = if (cfgVersion < CONFIG_VERSION && rawDelay == 20) 1 else rawDelay
                 GhostConfig(
                     strategy = DpiStrategy.fromId(obj.optString("strategy", "tlsrec_sni")),
                     dnsEnabled = obj.optBoolean("dns_enabled", true),
@@ -155,7 +210,7 @@ data class GhostConfig(
                     dnsBootstrap = obj.optString("dns_bootstrap", ""),
                     blockQuic = obj.optBoolean("block_quic", true),
                     httpHostcase = obj.optBoolean("http_hostcase", true),
-                    splitDelayMs = obj.optInt("split_delay_ms", 20).coerceIn(0, 250),
+                    splitDelayMs = migratedDelay,
                     listMode = if (obj.optString("list_mode") == "include") "include" else "exclude",
                     excludeDomains = readStringArray(obj.optJSONArray("exclude")),
                     includeDomains = readStringArray(obj.optJSONArray("include")),
