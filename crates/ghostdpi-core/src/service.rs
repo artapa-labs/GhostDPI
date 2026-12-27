@@ -40,8 +40,6 @@ pub struct EngineTelemetry {
     pub manual_running: bool,
     pub driver_running: bool,
     pub files_verified: bool,
-    pub old_install: bool,
-    pub legacy_goodbyedpi: bool,
     pub working_set_mb: f64,
     pub private_mb: f64,
     pub cpu_percent: f64,
@@ -324,44 +322,12 @@ fn process_metrics(pid: u32) -> (f64, f64, f64) {
     }
 }
 
-#[cfg(windows)]
-fn is_old_install() -> bool {
-    use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
-    let subkey = wide(r"SYSTEM\CurrentControlSet\Services\GhostDPI");
-    let val = wide("ImagePath");
-    let mut buf = [0u16; 512];
-    let mut bytes = (buf.len() * 2) as u32;
-    let rc = unsafe {
-        RegGetValueW(
-            HKEY_LOCAL_MACHINE,
-            subkey.as_ptr(),
-            val.as_ptr(),
-            RRF_RT_REG_SZ,
-            std::ptr::null_mut(),
-            buf.as_mut_ptr().cast(),
-            &mut bytes,
-        )
-    };
-    if rc != 0 {
-        return false;
-    }
-    let len = (bytes as usize / 2).saturating_sub(1);
-    let path = String::from_utf16_lossy(&buf[..len]);
-    !path.is_empty() && !path.to_ascii_lowercase().contains("ghostdpi-engine.exe")
-}
-
-#[cfg(not(windows))]
-fn is_old_install() -> bool {
-    false
-}
-
 pub fn get_engine_telemetry() -> EngineTelemetry {
     let svc = service_status(SERVICE_NAME);
     let pids = find_pids_by_name(ENGINE_EXE);
     let manual_running = svc != ServiceState::Running && !pids.is_empty();
     let driver_running = service_status("WinDivert") == ServiceState::Running;
     let files_verified = verify_engine_files(&install_dir());
-    let legacy_goodbyedpi = service_status("GoodbyeDPI") != ServiceState::NotInstalled;
     let (working_set_mb, private_mb, cpu_percent) = {
         #[cfg(windows)]
         {
@@ -380,8 +346,6 @@ pub fn get_engine_telemetry() -> EngineTelemetry {
         manual_running,
         driver_running,
         files_verified,
-        old_install: is_old_install(),
-        legacy_goodbyedpi,
         working_set_mb,
         private_mb,
         cpu_percent,
@@ -494,7 +458,7 @@ pub fn install_or_update_service(engine_args: &str, lang: Lang) -> Result<(), St
         ChangeServiceConfig2W, ChangeServiceConfigW, CloseServiceHandle, CreateServiceW,
         OpenSCManagerW, OpenServiceW, SC_MANAGER_ALL_ACCESS, SERVICE_ALL_ACCESS,
         SERVICE_AUTO_START, SERVICE_CONFIG_DESCRIPTION, SERVICE_DESCRIPTIONW,
-        SERVICE_ERROR_NORMAL, SERVICE_NO_CHANGE, SERVICE_WIN32_OWN_PROCESS, StartServiceW,
+        SERVICE_ERROR_NORMAL, SERVICE_WIN32_OWN_PROCESS, StartServiceW,
     };
 
     let exe = install_dir().join(ENGINE_EXE);
@@ -566,7 +530,6 @@ pub fn install_or_update_service(engine_args: &str, lang: Lang) -> Result<(), St
             lpDescription: desc_w.as_mut_ptr(),
         };
         ChangeServiceConfig2W(svc, SERVICE_CONFIG_DESCRIPTION, (&sd as *const SERVICE_DESCRIPTIONW).cast());
-        let _ = SERVICE_NO_CHANGE;
 
         // Auto-restart after 5s, 10s, 30s on unexpected stop.
         let _ = run_hidden(
@@ -661,7 +624,6 @@ pub struct InstallReport {
     pub chosen_strategy: usize,
     pub chosen_ttl: u8,
     pub full_pass: bool,
-    pub manual_kept: bool,
     pub spare_domains: Vec<String>,
     pub probe_results: Vec<ProbeResult>,
     pub hosts_pins: Vec<HostPin>,
@@ -860,7 +822,6 @@ where
         chosen_strategy,
         chosen_ttl,
         full_pass,
-        manual_kept: state.manual_strategy,
         spare_domains,
         probe_results,
         hosts_pins,

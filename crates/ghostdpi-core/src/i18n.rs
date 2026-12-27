@@ -25,13 +25,6 @@ impl Lang {
         Self::En
     }
 
-    pub fn code(self) -> &'static str {
-        match self {
-            Self::Tr => "tr",
-            Self::En => "en",
-        }
-    }
-
     pub fn is_tr(self) -> bool {
         matches!(self, Self::Tr)
     }

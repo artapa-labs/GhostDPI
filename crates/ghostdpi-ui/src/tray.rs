@@ -82,13 +82,11 @@ pub fn run_tray() {
         unsafe {
             match msg {
                 WM_TIMER => {
-                    let hinst = GetModuleHandleW(std::ptr::null());
                     let mut nid: NOTIFYICONDATAW = std::mem::zeroed();
                     nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
                     nid.hWnd = hwnd;
                     nid.uID = 1;
                     nid.uFlags = NIF_TIP;
-                    let _ = hinst;
                     set_tip(&mut nid, &build_tooltip());
                     Shell_NotifyIconW(NIM_MODIFY, &nid);
                     0

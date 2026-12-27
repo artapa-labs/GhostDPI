@@ -1,5 +1,5 @@
 use crate::config::{HostPin, State, normalize_hostname, read_system_hosts_pins};
-use crate::dns_catalog::{DNS_CATALOG, DnsProvider, validate_custom_doh_url};
+use crate::dns_catalog::{DNS_CATALOG, DnsProvider};
 use crate::presets::{
     CandidateScore, DIRECT_STRATEGY, is_better_result, measure_candidate_order, spare_domain,
 };
@@ -483,12 +483,6 @@ pub fn benchmark_fast_dns(timeout_ms: u32) -> Vec<DnsBenchResult> {
 pub fn benchmark_all_dns(timeout_ms: u32) -> Vec<DnsBenchResult> {
     let all: Vec<&DnsProvider> = DNS_CATALOG.iter().collect();
     benchmark_dns_providers(&all, timeout_ms)
-}
-
-pub fn benchmark_custom_doh(url: &str, timeout_ms: u32) -> Option<DnsBenchResult> {
-    let (host, port, path) = validate_custom_doh_url(url)?;
-    let q = build_dns_a_query(CDN_BENCH_HOST);
-    Some(bench_one_provider("custom", &host, port, &path, &q, timeout_ms))
 }
 
 fn bench_one_provider(

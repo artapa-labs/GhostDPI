@@ -875,18 +875,6 @@ impl DohClient {
     }
 }
 
-pub async fn query_endpoint_once(
-    ep: &DohEndpoint,
-    wire_query: &[u8],
-    connector: &TlsConnector,
-    protect: Option<&ProtectFn>,
-    timeout: Duration,
-) -> Option<Vec<u8>> {
-    let mut tls = connect_doh_tls(ep, connector, protect, timeout).await?;
-    let (body, _) = send_doh_on_stream(&mut tls, ep, wire_query, false, timeout).await?;
-    Some(body)
-}
-
 pub async fn benchmark_provider_id(id: &str, protect: Option<ProtectFn>) -> DnsBenchItem {
     let Some(ep) = endpoint_for_provider_id(id) else {
         return DnsBenchItem {
